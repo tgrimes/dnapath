@@ -19,9 +19,6 @@ Suggests: testthat (>= 2.1.0), knitr, rmarkdown, markdown, xml2, readr,
         biomaRt
 VignetteBuilder: knitr
 NeedsCompilation: yes
-Packaged: 2025-02-21 01:57:02 UTC; gregory
 Author: Tyler Grimes [aut, cre],
   Somnath Datta [aut]
 Maintainer: Tyler Grimes <tylerlukegrimes@gmail.com>
-Repository: CRAN
-Date/Publication: 2025-02-21 19:50:02 UTC
