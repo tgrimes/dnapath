@@ -5,6 +5,23 @@
 P-values and differential connectivity (DC) scores will differ from those of 
 earlier versions because of the following fixes.
 
+* **Genes are now standardized within each group before the analysis**
+  (new argument `standardize`, TRUE by default). Permuting the group labels
+  on the original data tests whether the two groups have the same
+  distribution, so differences in a gene's mean expression or variance
+  between the groups distort the test of differential connectivity: in
+  simulations, a difference in mean expression made the test very
+  conservative (pathways with differentially expressed genes lost almost all
+  power), and a difference in variance made it liberal. Standardizing within
+  groups makes the permutation test compare the groups' correlation
+  structures. With group probabilities, genes are centered using a model for
+  their mean but not scaled. For methods that depend only on correlations or
+  ranks within each group (including the default, `run_pcor()`), the
+  estimated networks and DC scores are unchanged; only the p-values change.
+  The test is approximate rather than exact after standardizing. Use
+  `standardize = FALSE` for the behavior of earlier versions and of Grimes,
+  Potter, and Datta (2019). See the new section on standardization in
+  `?dnapath`.
 * The rows of the expression data were reordered by group but the group labels
   were not, so the two were misaligned unless the input was already sorted by
   group.
@@ -42,6 +59,40 @@ earlier versions because of the following fixes.
 * When `run_mrnet()` or `run_glasso()` fell back on `run_corr()` (because 
   `minet` or `huge` was not installed), the group weights were dropped, so
   both groups received the same network.
+
+## Pathways, gene identifiers, and example data
+
+These changes are not backward compatible.
+
+* New `get_pathways()` obtains human pathways from any MSigDB collection
+  (Reactome, Hallmark, WikiPathways, Gene Ontology, and others) using the
+  `msigdbr` package, as Entrez gene IDs, gene symbols, or Ensembl gene IDs.
+  New `read_gmt()` reads gene sets from a GMT file.
+* New `map_gene_ids()` maps between gene symbols, Entrez gene IDs, and
+  Ensembl gene IDs offline using the `org.Hs.eg.db` package, looking up
+  outdated symbols as aliases. `rename_genes(to = "symbol")` now uses it; the
+  `species` and `...` arguments of `rename_genes()` were removed and a `from`
+  argument was added.
+* Removed `get_reactome_pathways()`, `entrez_to_symbol()`, 
+  `symbol_to_entrez()`, `get_biomart_mapping()`, `init_mart()`, and
+  `format_species_name()`. These relied on `reactome.db` and on live
+  `biomaRt` queries, and when those were unavailable they silently returned
+  the `p53_pathways` list or a 2019 snapshot of gene symbols instead.
+* The example datasets `meso`, `p53_pathways`, and `biomart_hsapiens` were 
+  replaced by `psoriasis` (RNA-seq of lesional skin from 92 people with
+  psoriasis and normal skin from 82 healthy controls, GEO GSE54456) and
+  `psoriasis_pathways` (12 Reactome immune and inflammatory pathways). The
+  script that creates them is in `data-raw/`.
+* The two vignettes were replaced by a single vignette,
+  `vignette("dnapath")`, that walks through a complete analysis of the
+  psoriasis data.
+* In the pathway summary table, `n_genes` is now the number of the pathway's
+  genes that are in the expression data (the genes that were analyzed, which
+  is also what `sort(by = "n_genes")` uses); previously it was the size of
+  the pathway, which is now reported in a new `pathway_size` column. Printing
+  a single pathway also reports any of its genes that are not in the data.
+* If none of the genes in `x` are in the pathway list, the error now
+  explains that the two may use different types of gene identifiers.
 
 ## New features
 
@@ -94,22 +145,29 @@ earlier versions because of the following fixes.
 * `get_min_alpha()` accounts for early stopping when given a single pathway.
 * A warning is given when genes in the pathway list are missing from one of 
   the two datasets (list input), and when missing values are set to zero.
-* `entrez_to_symbol()` and `symbol_to_entrez()` no longer fail when no 
-  mapping is available.
 * Two-level numeric group labels now give the intended error message.
+* Combining overlapping pathways (`get_pathways()`, `read_gmt()`) could drop a
+  pathway: if A overlapped B and B overlapped C, but A did not overlap C, then
+  C and its genes were lost. Chains of overlapping pathways are now combined
+  into one pathway.
+* `rename_genes()` warns when two genes are given the same name, and
+  `rename_genes(to = )` reports how many genes could not be mapped.
+  `map_gene_ids()` accepts Ensembl IDs with a version suffix.
 * Corrected the `run_genie3()` and `run_pcor_fdr()` examples.
-* The "Package datasets" vignette is no longer run when it is built, since it
-  downloads data and uses Bioconductor packages; it shows the output recorded
-  when the datasets were created. The examples and vignettes that plot now 
-  run only if `igraph` (or `ggplot2`, for `plot_pair()`) is installed.
+* The `get_networks()` example plotted the same network twice.
+* Fixed an author name in `citation("dnapath")`.
+* The examples and the vignette that plot now run only if `igraph` (or `ggplot2`, for `plot_pair()`) is installed.
 
 ## Dependencies and exports
 
 * `dplyr`, `gtools`, `wCorr`, and `methods` are no longer used. `corpcor`, 
-  `curl`, `ggplot2`, and `igraph` moved from Imports to Suggests (`ggplot2` 
+  `ggplot2`, and `igraph` moved from Imports to Suggests (`ggplot2` 
   is needed only for `plot_pair()`, and `igraph` only for plotting networks).
 * The package no longer links to `RcppArmadillo`, and does not link against 
   BLAS, LAPACK, or Fortran libraries.
-* `d_pathwayC()`, `d_genesC()`, `d_edgesC()`, `get_biomart_mapping()`,
-  `init_mart()`, and `format_species_name()` are internal functions and are
-  no longer exported.
+* `d_pathwayC()`, `d_genesC()`, and `d_edgesC()` are internal functions and
+  are no longer exported.
+* `reactome.db`, `biomaRt`, `curl`, and `readr` are no longer used.
+  `msigdbr` (version 24.1.0 or later) and `org.Hs.eg.db` were added to
+  Suggests.
+* `DESCRIPTION` now has `URL` and `BugReports` fields.

@@ -4,55 +4,51 @@
 \alias{rename_genes}
 \title{Rename genes in the differential network analysis}
 \usage{
-rename_genes(x, gene_mat = NULL, to = NULL, species = NULL, ...)
+rename_genes(x, gene_mat = NULL, to = NULL, from = "entrez")
 }
 \arguments{
 \item{x}{A 'dnapath_list' or 'dnapath' object from \code{\link{dnapath}},
 a pathway list, or a vector of gene names.}
 
-\item{gene_mat}{(Optional) A matrix of key value pairs. The first column should contain
-current gene names, and the second column the new names. Any genes that are
-not in this matrix will retain their current names. This can be any
-user-defined mapping, or the mapping obtained using
-\code{\link{entrez_to_symbol}} or \code{\link{symbol_to_entrez}}.}
+\item{gene_mat}{(Optional) A matrix or data frame with two columns: the
+first contains the current gene names, and the second the new names. Any
+genes that are not in \code{gene_mat} keep their current names.}
 
-\item{to}{(Optional) Setting \code{to = "symbol"} will rename entrezgene IDs to
-gene symbols; this will automatically call the \code{entrez_to_symbol()} function
-to obtain the mapping for \code{gene_mat}. The \code{species} argument must also be
-specified when \code{to} is used.}
+\item{to}{(Optional) The type of identifier to rename the genes to:
+"symbol", "entrez", or "ensembl". The mapping is obtained with
+\code{\link{map_gene_ids}}, which uses the \code{org.Hs.eg.db} package (human
+genes only). Either \code{gene_mat} or \code{to} must be provided.}
 
-\item{species}{(Optional) Must be specified when setting \code{to = "symbol"}. This
-argument is passed into \code{\link{entrez_to_symbol}}.}
-
-\item{...}{Additional arguments are passed into \code{\link{entrez_to_symbol}}
-in the case that \code{to} and \code{species} are specified. This may be useful to
-specify the \code{dir_save} argument to save the mapping obtained from
-biomaRt for offline use.}
+\item{from}{The type of identifier currently used for the genes, when \code{to}
+is used. Defaults to "entrez".}
 }
 \value{
-Returns \code{x} with all gene names updated according to \code{gene_mat}.
+Returns \code{x} with all gene names updated.
 }
 \description{
-Rename genes in the differential network analysis
-}
-\note{
-Internet connection is required to connect to use
-\code{\link{entrez_to_symbol}} or \code{\link{symbol_to_entrez}}.
+Converts the gene identifiers in the results, for example from Entrez gene
+IDs to gene symbols. A good practice is to use stable identifiers, such as
+Entrez gene IDs, throughout the analysis and to rename the genes only when
+looking at the results: symbols are easier to read, but some are ambiguous
+and they change over time.
 }
 \examples{
-data(meso)
-data(p53_pathways)
-set.seed(0)
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-                   group_labels = meso$groups, n_perm = 10)
-summary(results[[1]])  # Summary of pathway 1; note that it uses entrezgene IDs.
+data(psoriasis)
+data(psoriasis_pathways)
+results <- dnapath(psoriasis$expression, psoriasis_pathways[1:3],
+                   group_labels = psoriasis$groups, n_perm = 10, seed = 0)
+summary(results[[1]]) # The genes are Entrez gene IDs.
 
-\donttest{
-# Rename the entrezgene IDs into gene symbols.
-results_sym <- rename_genes(results, to = "symbol", species = "human")
-summary(results_sym[[1]]) # Now the summary uses gene symbols.
+# The psoriasis data include a table of gene symbols, which can be used to
+# rename the genes.
+results_symbols <- rename_genes(results, gene_mat = psoriasis$genes)
+summary(results_symbols[[1]])
+
+# In general, the symbols can be looked up using the org.Hs.eg.db package.
+if(requireNamespace("org.Hs.eg.db", quietly = TRUE)) {
+  results_symbols <- rename_genes(results, to = "symbol")
 }
 }
 \seealso{
-\code{\link{entrez_to_symbol}}, \code{\link{symbol_to_entrez}}
+\code{\link{map_gene_ids}}, \code{\link{get_genes}}
 }

@@ -24,10 +24,10 @@ In the current implementation, there is nothing to subset on for
 individual pathway results, so the original object is returned unmodified.
 }
 \examples{
-data(meso)
-data(p53_pathways)
+data(psoriasis)
+data(psoriasis_pathways)
 set.seed(0)
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways[[1]],
-                   group_labels = meso$groups, n_perm = 10)
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways[[1]],
+                   group_labels = psoriasis$groups, n_perm = 10)
 results[1]
 }

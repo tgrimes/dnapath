@@ -1,6 +1,6 @@
-data(meso)
-data(p53_pathways)
-results <- dnapath(meso$gene_expression, p53_pathways, meso$groups, 
+data(psoriasis)
+data(psoriasis_pathways)
+results <- dnapath(psoriasis$expression, psoriasis_pathways, psoriasis$groups, 
                    n_perm = 30, seed = 1, early_stop = FALSE)
 
 test_that("subset works for each type of index", {
@@ -20,9 +20,9 @@ test_that("subset works for each type of index", {
   # Pathway names (or parts of names).
   by_name <- subset(results, pathways = names(results)[2])
   expect_true(names(results)[2] %in% names(by_name))
-  by_pattern <- subset(results, pathways = "p53")
-  expect_true(all(grepl("p53", names(by_pattern), ignore.case = TRUE)))
-  expect_equal(length(by_pattern), sum(grepl("p53", names(results), ignore.case = TRUE)))
+  by_pattern <- subset(results, pathways = "interleukin")
+  expect_true(all(grepl("interleukin", names(by_pattern), ignore.case = TRUE)))
+  expect_equal(length(by_pattern), sum(grepl("interleukin", names(results), ignore.case = TRUE)))
   
   # Genes: keep the pathways that contain the gene.
   gene <- get_genes(results[[2]])[1]
@@ -121,7 +121,7 @@ test_that("the minimum alpha accounts for early stopping", {
   expect_equal(get_min_alpha(results[[1]]), 1 / 31)
   expect_true(is.na(get_min_alpha("not a dnapath object")))
   
-  stopped <- dnapath(meso$gene_expression, p53_pathways, meso$groups, 
+  stopped <- dnapath(psoriasis$expression, psoriasis_pathways, psoriasis$groups, 
                      n_perm = 100, seed = 1, n_exceed = 5)
   n_used <- unname(sapply(stopped$pathway, function(path) path$n_perm))
   i <- which.min(n_used)
@@ -171,7 +171,8 @@ test_that("genes can be renamed", {
   expect_equal(renamed, c("A", "B"))
   expect_no_warning(rename_genes(c("b", "c"), gene_mat_dup))
   
-  expect_error(rename_genes(c("a", "b")), "cannot all be NULL")
+  expect_error(rename_genes(c("a", "b")), "Either `gene_mat` or `to` must be provided")
+  expect_error(rename_genes(c("a", "b"), c("a", "A"), to = "symbol"), "Only one of")
   expect_error(rename_genes(c("a", "b"), cbind(1:2, 1:2, 1:2)), "2 column matrix")
   
   # Renaming the genes in a set of results.
@@ -184,19 +185,6 @@ test_that("genes can be renamed", {
   expect_true(all(grepl("^gene_", summarize_edges(renamed[[1]], alpha = 1)$edges)))
 })
 
-test_that("entrezgene IDs and symbols can be mapped offline", {
-  # Without the biomaRt package, the mapping archived in this package is used.
-  skip_if(requireNamespace("biomaRt", quietly = TRUE))
-  mapping <- suppressMessages(entrez_to_symbol(c(7157, 999999999), "human"))
-  expect_equal(mapping$hgnc_symbol, c("TP53", "999999999"))
-  mapping <- suppressMessages(symbol_to_entrez(c("TP53", "not a gene"), "human"))
-  expect_equal(mapping$entrezgene_id, c(7157, -1))
-  # No archived mapping is available for other species.
-  mapping <- suppressMessages(entrez_to_symbol(c(7157, 1026), "mouse"))
-  expect_equal(mapping[, 2], c("NA", "NA"))
-  mapping <- suppressMessages(symbol_to_entrez("Trp53", "mouse"))
-  expect_equal(mapping$entrezgene_id, -2)
-})
 
 test_that("sorting by n_dc matches the summary table", {
   sorted <- sort(results, by = "n_dc")
@@ -218,19 +206,17 @@ test_that("pathway names with special characters can be used in subset", {
 })
 
 test_that("an empty set of pathways can be used", {
-  p_min <- min(sapply(results$pathway, function(path) path$p_value_path))
-  skip_if(p_min <= 1 / 31)
-  none <- filter_pathways(results, alpha_pathway = 1 / 31)
+  none <- results[integer(0)]
   expect_s3_class(none, "dnapath_list")
   expect_length(none, 0)
   expect_equal(nrow(summary(none)), 0)
   expect_equal(nrow(summarize_genes(none)), 0)
-  expect_output(print(none), "over 0 out of 13 pathways")
+  expect_output(print(none), "over 0 out of 12 pathways")
   expect_length(sort(none, by = "p_value"), 0)
   expect_length(rev(none), 0)
   expect_equal(nrow(head(none)), 0)
   expect_length(subset(none, genes = "7157"), 0)
-  expect_length(subset(none, pathways = "p53"), 0)
+  expect_length(subset(none, pathways = "interleukin"), 0)
 })
 
 test_that("mean expression is computed with a single sample in a group", {

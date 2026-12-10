@@ -55,20 +55,20 @@ Uses the implementation from the \code{bc3net} package \insertCite{bc3net}{dnapa
 Can be used for the \code{network_inference} argument in \code{\link{dnapath}}.
 }
 \examples{
-data(meso)
-data(p53_pathways)
+data(psoriasis)
+data(psoriasis_pathways)
 
-# To create a short example, we subset on one pathway from the p53 pathway list,
+# To create a short example, we subset on one pathway from the psoriasis pathway list,
 # and will only run 1 permutation for significance testing.
-pathway_list <- p53_pathways[13]
+pathway_list <- psoriasis_pathways[2]
 n_perm <- 1
 
 # Use this method to perform differential network analysis.
 # The parameters in run_bc3net() can be adjusted using the ... argument.
 # For example, the 'estimator' and 'boot' parameter can be specified as shown here.
-results <- dnapath(x = meso$gene_expression,
+results <- dnapath(x = psoriasis$expression,
                    pathway_list = pathway_list,
-                   group_labels = meso$groups,
+                   group_labels = psoriasis$groups,
                    n_perm = n_perm,
                    network_inference = run_bc3net,
                    boot = 10,
@@ -83,15 +83,12 @@ nw_list <- get_networks(results) # Get networks for pathway 1.
 \donttest{
 # nw_list has length 2 and contains the inferred networks for the two groups.
 # The gene names are the Entrezgene IDs from the original expression dataset.
-# Renaming the genes in the dnapath results to rename those in the networks.
-# NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#       this argument can be removed or changed to an existing directory
-results <- rename_genes(results, to = "symbol", species = "human",
-                        dir_save = tempdir())
+# Rename the genes to gene symbols, using the table of symbols included with
+# the psoriasis data. This also renames the genes in the networks.
+results <- rename_genes(results, gene_mat = psoriasis$genes)
 nw_list <- get_networks(results) # The genes (columns) will have new names.
 
 # (Optional) Plot the network (based on igraph plotting).
-# First rename entrezgene IDs into gene symbols.
 if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 }
 }

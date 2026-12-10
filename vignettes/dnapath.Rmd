@@ -1,0 +1,404 @@
+---
+title: "Differential network analysis with dnapath"
+author: "Tyler Grimes"
+date: "`r Sys.Date()`"
+output:
+  html_vignette:
+    number_sections: yes
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Differential network analysis with dnapath}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+old_options <- options(digits = 3, width = 100)
+library(dnapath)
+# The plots use packages that are suggested, not required.
+has_igraph <- requireNamespace("igraph", quietly = TRUE)
+has_ggplot2 <- requireNamespace("ggplot2", quietly = TRUE)
+```
+
+This vignette walks through a complete differential network analysis with
+`dnapath`, from loading the data to interpreting the results. The example
+compares skin from people with psoriasis to skin from healthy people.
+
+
+# What is a differential network analysis?
+
+Genes rarely act alone. When a biological process is active, the genes
+involved in it tend to rise and fall together across samples; when the process
+is disrupted, that coordination can change, even if the genes' average
+expression levels do not. A *differential network analysis* asks: **does the
+way genes move together differ between two groups?**
+
+More precisely, for each group we estimate a *gene association network*: a
+score for every pair of genes that measures how strongly their expression is
+related. By default, `dnapath` uses partial correlations, which measure the
+association between two genes after accounting for the other genes in the
+network. The two networks are then compared. The *differential connectivity*
+(DC) score summarizes how different the two networks are, for the network as
+a whole, for each gene, and for each connection (edge) between two genes
+(Grimes, Potter, and Datta 2019). A permutation test, which repeatedly shuffles the group labels
+and re-estimates the networks, gives a p-value for each score.
+
+Estimating a network for thousands of genes at once requires far more
+samples than most studies have, and the result would be hard to interpret.
+`dnapath` therefore analyzes one *pathway* at a time: a set of genes, taken
+from a database such as Reactome, that are known to work together. This keeps
+each network small enough to estimate well, and it ties the results to known
+biology.
+
+
+# The example data
+
+Psoriasis is a chronic inflammatory disease of the skin, driven by immune
+signals such as interleukin 17 (IL-17), interleukin 23 (IL-23), and the
+interleukin 36 (IL-36) family. The `psoriasis` dataset contains RNA-seq gene
+expression from lesional skin of 92 people with psoriasis and normal skin of
+82 healthy controls (Li et al. 2014). Every sample comes from a different person,
+which the permutation test requires: the samples must be interchangeable
+under the null hypothesis of no difference between the groups.
+
+```{r}
+data(psoriasis)
+dim(psoriasis$expression)
+table(psoriasis$groups)
+psoriasis$expression[1:3, 1:5]
+```
+
+The rows are samples and the columns are genes. The expression values are
+log2(RPKM + 1). The genes are identified by Entrez gene IDs rather than gene
+symbols. Entrez IDs are stable, while symbols are sometimes ambiguous and
+change over time, so it is good practice to use IDs throughout the analysis
+and to switch to symbols only when looking at the results (as we do below).
+For example, four of the IL-36 genes examined below (IL36A, IL36B, IL36G, and
+IL36RN) were still named IL1F6, IL1F8, IL1F9, and IL1F5 in the original 2014
+data; matching the data to current pathway databases by symbol would have
+missed them.
+
+To display results with gene symbols, the dataset includes a table of the
+symbol for each gene:
+
+```{r}
+head(psoriasis$genes)
+```
+
+
+# Pathways
+
+The second input is a list of pathways. Each element is a vector of the genes
+(here, Entrez IDs) in one pathway. The `psoriasis_pathways` list contains 12
+Reactome pathways related to the immune and inflammatory processes in
+psoriasis:
+
+```{r}
+data(psoriasis_pathways)
+# The names are MSigDB gene set names. For shorter output, we drop the
+# "REACTOME_" prefix.
+names(psoriasis_pathways) <- sub("^REACTOME_", "", names(psoriasis_pathways))
+lengths(psoriasis_pathways)
+```
+
+These were chosen by name from the Reactome gene sets in the Molecular
+Signatures Database (MSigDB). For your own analysis, `get_pathways()` provides any MSigDB
+collection, such as all Reactome pathways (the default), the Hallmark gene
+sets, WikiPathways, or Gene Ontology terms, and `read_gmt()` reads gene sets
+from a GMT file. For example (this requires the `msigdbr` package, which
+downloads the MSigDB data the first time it is used):
+
+```{r eval = FALSE}
+# All Reactome pathways with 10 to 50 genes, as Entrez gene IDs.
+pathway_list <- get_pathways()
+# The Hallmark gene sets.
+hallmark <- get_pathways("H", max_size = 500)
+```
+
+Pathway size matters. A network with $p$ genes has $p(p-1)/2$ connections,
+so large pathways need many samples to be estimated reliably and take longer
+to analyze. As a rough guide, a pathway should have fewer genes than there
+are samples in each group, and for small studies, pathways of about 10 to 50
+genes work well. (This example has 82 and 92 samples in the two groups, and
+its pathways have 6 to 73 genes in the data.)
+
+
+# Running the analysis
+
+The analysis is run with `dnapath()`. Its main inputs are the expression
+data, the pathway list, and the group of each sample:
+
+```{r}
+results <- dnapath(x = psoriasis$expression,
+                   pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups,
+                   n_perm = 500,
+                   seed = 1)
+results
+```
+
+A few notes on the arguments:
+
+* `n_perm` is the number of permutations used to compute p-values. The
+  smallest possible p-value is $1 / (\text{n\_perm} + 1)$, here
+  `r signif(1 / 501, 2)`, so more permutations give finer p-values at the cost
+  of more computing time.
+* The permutation test for a pathway stops early once it is clear that the
+  pathway is not significant (after 10 permuted scores are at least as large
+  as the observed one). Pathways that may be significant receive all
+  `n_perm` permutations. See the section on sequential stopping in
+  `?dnapath` for details, and use `early_stop = FALSE` to turn this off.
+* `seed` makes the results reproducible.
+* `network_inference` chooses how the networks are estimated; the default is
+  `run_pcor()` (partial correlations). Other methods are described at the end
+  of this vignette.
+* `standardize = TRUE` (the default) standardizes each gene within each group
+  before the analysis. Many genes differ in average expression or variability
+  between the groups (here, many immune genes are strongly induced in
+  psoriasis), and without standardizing, such differences distort the
+  permutation test: a difference in average expression can hide real 
+  differences in connectivity. The estimated networks are unchanged. See the 
+  section on standardization in `?dnapath`.
+* `mc.cores` analyzes the pathways in parallel.
+
+
+# Results for each pathway
+
+Printing the results shows one row per pathway:
+
+* `dc_score`: the differential connectivity score of the pathway, which
+  measures how much the two networks differ overall.
+* `p_value`: the permutation p-value of the DC score.
+* `n_genes`: the number of the pathway's genes that are in the expression
+  data. These are the genes that were analyzed.
+* `n_dc`: the number of those genes that are themselves differentially
+  connected (p-value of at most 0.1).
+* `mean_expr1`, `mean_expr2`: the average expression of the analyzed genes in
+  group 1 (healthy) and group 2 (psoriasis).
+* `pathway_size`: the number of genes in the pathway. This is larger than
+  `n_genes` if some of the pathway's genes are not in the data; for example,
+  most of the beta defensin genes are not expressed in skin and were left out
+  of the data.
+
+```{r}
+pathway_summary <- summary(results)
+p_values <- pathway_summary$p_value
+```
+
+```{r include = FALSE}
+# The pathways whose permutation test was stopped early.
+stopped <- sapply(results$pathway, function(path) path$early_stop)
+stopped_text <- if(any(stopped)) {
+  paste(pathway_summary$pathway[stopped], collapse = ", ")
+} else {
+  "none of the pathways"
+}
+```
+
+In this example, `r sum(p_values <= 0.05)` of the `r length(p_values)` pathways have 
+a p-value of at most 0.05. A pathway whose permutation test was stopped early has 
+a p-value of at least 0.1; here, that applies to `r stopped_text`. Since 12 
+pathways were tested, the p-values can be adjusted for multiple testing, for example
+with the Benjamini-Hochberg procedure:
+
+```{r}
+data.frame(pathway = pathway_summary$pathway,
+           p_value = unname(p_values),
+           q_value = unname(p.adjust(p_values, method = "BH")))
+```
+
+To focus on the significant pathways, `filter_pathways()` removes the others
+and `sort()` orders the rest, for example by their DC scores:
+
+```{r}
+significant <- filter_pathways(results, alpha_pathway = 0.05)
+significant <- sort(significant, by = "dc_score")
+summary(significant)
+```
+
+
+# Switching to gene symbols
+
+Now that we are looking at results in more detail, it helps to see gene
+symbols instead of Entrez IDs. `rename_genes()` converts the gene names using
+a two-column table:
+
+```{r}
+results <- rename_genes(results, gene_mat = psoriasis$genes)
+```
+
+For your own data, `rename_genes(results, to = "symbol")` looks up the symbols
+using the `org.Hs.eg.db` package, which works offline once it is installed.
+
+
+# A closer look at one pathway: IL-36 signaling
+
+The IL-36 cytokines are produced by skin cells and amplify inflammation in
+psoriasis. With only `r length(psoriasis_pathways$INTERLEUKIN_36_PATHWAY)`
+genes, the IL-36 pathway is small enough to inspect in full. A single pathway
+can be selected by name (or part of a name) using `subset()`, and then
+extracted with `[[`:
+
+```{r}
+il36 <- subset(results, pathways = "INTERLEUKIN_36")[[1]]
+```
+
+## Genes
+
+The summary of a single pathway lists its genes. Each gene has its own DC
+score, which measures how much its connections to the other genes in the
+pathway differ between the two groups. (The first column, which repeats the
+pathway name, is left out here.)
+
+```{r}
+summary(il36)[, -1]
+```
+
+## Connections
+
+`summarize_edges()` lists the connections between pairs of genes. The
+columns `nw1` and `nw2` contain the estimated associations (here, partial
+correlations) in the healthy and psoriasis groups:
+
+```{r}
+il36_edges <- summarize_edges(il36, alpha = 0.05)
+il36_edges[, -1]
+```
+
+```{r include = FALSE}
+edge <- il36_edges[il36_edges$edges == "IL36RN - IL36A", ]
+```
+
+For example, IL36RN and IL36A have essentially no association in healthy skin
+(`r round(edge$nw1, 2)`) but a clear positive association in psoriatic skin
+(`r round(edge$nw2, 2)`). IL36RN encodes a natural inhibitor of the IL-36
+cytokines, so this suggests that the inhibitor is produced together with the
+cytokines in the lesions.
+
+## Plotting the differential network
+
+`plot()` draws the differential network of a pathway:
+
+```{r eval = has_igraph, fig.width = 6, fig.height = 5}
+set.seed(1) # The layout of the plot is random.
+plot(il36, alpha = 0.05, only_dc = TRUE)
+```
+
+How to read the plot:
+
+* **Nodes** are genes. Their size reflects average expression, and their
+  color shows differential expression: red if expression is higher in group 2
+  (psoriasis), blue if it is higher in group 1 (healthy).
+* **Edges** are connections. Their width reflects the strength of the
+  association, and their color shows in which group it is stronger: red for
+  group 2 and blue for group 1. With `alpha = 0.05` and `only_dc = TRUE`, only
+  the connections with a p-value of at most 0.05 are drawn.
+
+## Looking at one connection
+
+`plot_pair()` shows the expression of two genes in each group:
+
+```{r eval = has_ggplot2, fig.width = 6, fig.height = 3.5}
+plot_pair(il36, "IL36RN", "IL36A")
+```
+
+This plot reveals something important: IL36A is barely expressed in healthy
+skin. A gene that is switched off cannot vary along with other genes, so its
+associations in that group are close to zero. Part of the differential
+connectivity in the IL-36 pathway therefore reflects genes being switched on
+in psoriasis, rather than a rewiring of genes that are active in both groups.
+Both are real differences between the groups, but they have different
+interpretations, and plots like this one help to tell them apart. Note also
+that `plot_pair()` shows the marginal association of the two genes, while the
+analysis used partial correlations, which account for the other genes in the
+pathway.
+
+
+# Genes across all pathways
+
+A gene can belong to several pathways. `summarize_genes()` counts, for each
+gene, the number of pathways it belongs to and the number of those in which
+it is differentially connected:
+
+```{r}
+gene_summary <- summarize_genes(results)
+head(gene_summary, 10)
+```
+
+The genes at the top of this list are typically hubs that are shared by 
+several pathways; here, `r paste(head(gene_summary$gene[gene_summary[[3]] >= 3], 4), collapse = ", ")` are each
+differentially connected in three or more pathways.
+
+
+# Things to keep in mind
+
+* **Differences in cell composition.** Psoriatic lesions contain more immune
+  cells and rapidly dividing skin cells than healthy skin. Genes that are
+  specific to one cell type rise and fall together as the amount of that cell
+  type varies across samples, which can create or change associations.
+  Bulk expression data cannot fully separate this from changes in
+  regulation within cells.
+* **Multiple testing.** Each pathway, gene, and edge is tested separately.
+  Adjust the pathway p-values for the number of pathways tested (as shown
+  above), and treat the gene and edge results within a pathway as
+  exploratory. The `monotonized = TRUE` option of the summary functions uses
+  step-down p-values, which are more conservative.
+* **Resolution of the p-values.** The smallest possible p-value is
+  $1 / (\text{n\_perm} + 1)$. Use enough permutations for the significance
+  level you need.
+* **Sample size.** Networks are harder to estimate than means. With few
+  samples per group, only large differences can be detected, and smaller
+  pathways are a better choice.
+
+
+# Other network inference methods
+
+The `network_inference` argument accepts any function that takes an $n$ by
+$p$ expression matrix and returns a $p$ by $p$ matrix of association scores.
+`dnapath` includes several, all named `run_*()`: `run_pcor()` (partial
+correlations; the default), `run_corr()` (Pearson or Spearman correlations),
+`run_pcor_fdr()`, `run_silencer()`, and wrappers for methods from other
+packages: `run_aracne()`, `run_clr()`, `run_mrnet()` (from `minet`),
+`run_bc3net()`, `run_c3net()` (from `bc3net`), `run_genie3()` (from `GENIE3`),
+and `run_glasso()` (from `huge`). Additional arguments are passed on to the
+method. For example, to use Spearman correlations:
+
+```{r}
+results_corr <- dnapath(x = psoriasis$expression,
+                        pathway_list = psoriasis_pathways,
+                        group_labels = psoriasis$groups,
+                        network_inference = run_corr,
+                        method = "spearman",
+                        n_perm = 100,
+                        seed = 1)
+summary(results_corr)
+```
+
+Different association measures answer different questions. Correlations
+capture any co-expression, including indirect relationships through other
+genes, while partial correlations focus on direct relationships.
+
+
+# How the example data were made
+
+The `psoriasis` data were downloaded from the Gene Expression Omnibus
+(accession GSE54456). The gene symbols provided there were mapped to Entrez
+gene IDs with `org.Hs.eg.db`, and the data were restricted to the genes in
+`psoriasis_pathways` that are expressed in skin (an RPKM of at least 1 in at
+least 10% of the samples). The pathways are Reactome gene sets from MSigDB,
+chosen by name and obtained with the `msigdbr` package. The script that creates
+both datasets is in the `data-raw` folder of the package's source repository
+(<https://github.com/tgrimes/dnapath>), and `?psoriasis` gives further
+details.
+
+```{r include = FALSE}
+options(old_options)
+```
+
+
+# References
+
+Grimes, T., Potter, S. S., and Datta, S. (2019). Integrating gene regulatory pathways into differential network analysis of gene expression data. *Scientific Reports*, 9, 5479. <https://doi.org/10.1038/s41598-019-41918-3>
+
+Li, B., Tsoi, L. C., Swindell, W. R., et al. (2014). Transcriptome analysis of psoriasis in a large case-control sample: RNA-seq provides insights into disease mechanisms. *Journal of Investigative Dermatology*, 134(7), 1828--1838. <https://doi.org/10.1038/jid.2014.28>

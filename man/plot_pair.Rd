@@ -58,11 +58,11 @@ visualization is not able to show conditional associations.
 }
 \examples{
 \dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
-data(meso)
-data(p53_pathways)
+data(psoriasis)
+data(psoriasis_pathways)
 set.seed(0)
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-                   group_labels = meso$groups, n_perm = 10)
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups, n_perm = 10)
 # Plot of the marginal association between the first two genes.
 genes <- get_genes(results)[1:2]
 g <- plot_pair(results, genes[1], genes[2])

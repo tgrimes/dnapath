@@ -28,37 +28,33 @@ A subset of the differential network analysis results.
 Subset function for 'dnapath_list' object.
 }
 \examples{
-data(meso)
-# Obtain a pathway list for this short example:
-pathway_list <- get_reactome_pathways("human", overlap_limit = NULL,
-                                      min_size = 13, max_size = 19)
+data(psoriasis)
+data(psoriasis_pathways)
 # Run the differential network analysis.
-results <- dnapath(x = meso$gene_expression, pathway_list = pathway_list,
-                   group_labels = meso$groups, n_perm = 5, seed = 0)
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups, n_perm = 10, seed = 0)
 summary(results) # Summary over all pathways in the pathway list.
 
-# Subset on pathways that contain "cell cycle" in its name.
-cell_cycle_pathways <- subset(results, pathways = "cell cycle")
-summary(cell_cycle_pathways)
-# Subset on pathways that contain the gene 1026 (Entrezgene ID).
-pathways_with_1026 <- subset(results, genes = "1026")
-summary(pathways_with_1026)
+# Subset on pathways that contain "interleukin" in their name.
+interleukin_pathways <- subset(results, pathways = "interleukin")
+summary(interleukin_pathways)
+# Subset on pathways that contain the gene STAT3 (Entrez gene ID 6774).
+pathways_with_stat3 <- subset(results, genes = "6774")
+summary(pathways_with_stat3)
 
 # Multiple pathways and/or genes can also be specified. 
-# Specifying both acts as an "OR" operation. For example, the following subset 
-# will contain pathways containing the words "acetylation" or "methylation" 
-# OR pathways that contain the genes "1108" or "11200". 
+# Specifying both acts as an "OR" operation. For example, the following 
+# subset contains the pathways with "interferon" or "TNF" in their names 
+# OR the pathways that contain the gene STAT3.
 results_OR <- subset(results, 
-                     pathways = c("acetylation", "methylation"),
-                     genes = c("1108", "11200"))
+                     pathways = c("interferon", "TNF"),
+                     genes = "6774")
 summary(results_OR)
 # To subset on pathways that have both a specific pathway name AND
 # certain genes, call the subset function twice: once specifying the
 # `pathways` argument, then pass those results back into subset() with the
 # `genes` argument specified. For example:
-results_AND <- subset(results, 
-                      pathways = c("acetylation", "methylation"))
-results_AND <- subset(results_AND,
-                      genes = c("1108", "11200"))
+results_AND <- subset(results, pathways = "interleukin")
+results_AND <- subset(results_AND, genes = "6774")
 summary(results_AND)
 }

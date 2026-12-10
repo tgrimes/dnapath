@@ -33,11 +33,11 @@ The differential network analysis results ordered by DC pathway score.
 Sort function for 'dnapath_list' object.
 }
 \examples{
-data(meso)
-data(p53_pathways)
+data(psoriasis)
+data(psoriasis_pathways)
 set.seed(0)
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-                   group_labels = meso$groups, n_perm = 10)
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups, n_perm = 10)
 # Filter out pathways that have p-values above 0.2.
 results_sig <- filter_pathways(results, 0.2) 
 sort(results_sig, by = "dc_score") # Sort by the pathway DC score.

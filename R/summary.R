@@ -1,58 +1,56 @@
 #' Rename genes in the differential network analysis
 #' 
+#' Converts the gene identifiers in the results, for example from Entrez gene
+#' IDs to gene symbols. A good practice is to use stable identifiers, such as
+#' Entrez gene IDs, throughout the analysis and to rename the genes only when
+#' looking at the results: symbols are easier to read, but some are ambiguous
+#' and they change over time.
+#' 
 #' @param x A 'dnapath_list' or 'dnapath' object from \code{\link{dnapath}},
 #' a pathway list, or a vector of gene names. 
-#' @param gene_mat (Optional) A matrix of key value pairs. The first column should contain
-#' current gene names, and the second column the new names. Any genes that are
-#' not in this matrix will retain their current names. This can be any 
-#' user-defined mapping, or the mapping obtained using 
-#' \code{\link{entrez_to_symbol}} or \code{\link{symbol_to_entrez}}.
-#' @param to (Optional) Setting `to = "symbol"` will rename entrezgene IDs to 
-#' gene symbols; this will automatically call the `entrez_to_symbol()` function 
-#' to obtain the mapping for `gene_mat`. The `species` argument must also be 
-#' specified when `to` is used. 
-#' @param species (Optional) Must be specified when setting `to = "symbol"`. This
-#' argument is passed into \code{\link{entrez_to_symbol}}.
-#' @param ... Additional arguments are passed into \code{\link{entrez_to_symbol}}
-#' in the case that `to` and `species` are specified. This may be useful to
-#' specify the `dir_save` argument to save the mapping obtained from
-#' biomaRt for offline use.
-#' @return Returns `x` with all gene names updated according to `gene_mat`.
-#' @note 
-#' Internet connection is required to connect to use 
-#' \code{\link{entrez_to_symbol}} or \code{\link{symbol_to_entrez}}.
-#' 
+#' @param gene_mat (Optional) A matrix or data frame with two columns: the 
+#' first contains the current gene names, and the second the new names. Any 
+#' genes that are not in `gene_mat` keep their current names. 
+#' @param to (Optional) The type of identifier to rename the genes to: 
+#' "symbol", "entrez", or "ensembl". The mapping is obtained with
+#' \code{\link{map_gene_ids}}, which uses the `org.Hs.eg.db` package (human
+#' genes only). Either `gene_mat` or `to` must be provided.
+#' @param from The type of identifier currently used for the genes, when `to`
+#' is used. Defaults to "entrez".
+#' @return Returns `x` with all gene names updated.
 #' @seealso 
-#' \code{\link{entrez_to_symbol}}, \code{\link{symbol_to_entrez}}
+#' \code{\link{map_gene_ids}}, \code{\link{get_genes}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
-#' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
-#' summary(results[[1]])  # Summary of pathway 1; note that it uses entrezgene IDs.
+#' data(psoriasis)
+#' data(psoriasis_pathways)
+#' results <- dnapath(psoriasis$expression, psoriasis_pathways[1:3],
+#'                    group_labels = psoriasis$groups, n_perm = 10, seed = 0)
+#' summary(results[[1]]) # The genes are Entrez gene IDs.
 #' 
-#' \donttest{
-#' # Rename the entrezgene IDs into gene symbols.
-#' results_sym <- rename_genes(results, to = "symbol", species = "human")
-#' summary(results_sym[[1]]) # Now the summary uses gene symbols.
+#' # The psoriasis data include a table of gene symbols, which can be used to
+#' # rename the genes.
+#' results_symbols <- rename_genes(results, gene_mat = psoriasis$genes)
+#' summary(results_symbols[[1]])
+#' 
+#' # In general, the symbols can be looked up using the org.Hs.eg.db package.
+#' if(requireNamespace("org.Hs.eg.db", quietly = TRUE)) {
+#'   results_symbols <- rename_genes(results, to = "symbol")
 #' }
-rename_genes <- function(x, gene_mat = NULL, to = NULL, species = NULL, ...) {
+rename_genes <- function(x, gene_mat = NULL, to = NULL, from = "entrez") {
   if(!is.null(to)) {
-    if(is.null(species)) {
-      stop("species must be specified when using to.")
+    if(!is.null(gene_mat)) {
+      stop("Only one of `gene_mat` and `to` should be provided.")
     }
-    if(grepl("symbol", to[1], ignore.case = TRUE)) {
-      
-      genes <- get_genes(x)
-      gene_mat <- entrez_to_symbol(genes, species = species, ...)
-    } else {
-      stop('to = "', to[1], '" is unavailable.', 
-           ' Only `to = "symbol"` is currently implemented.')
+    gene_mat <- map_gene_ids(get_genes(x), from = from, to = to)
+    is_unmapped <- is.na(gene_mat$to)
+    if(any(is_unmapped)) {
+      message("No ", to, " was found for ", sum(is_unmapped), " of the ", 
+              nrow(gene_mat), " genes; these keep their current names.")
     }
+    gene_mat <- gene_mat[!is_unmapped, , drop = FALSE]
   } else if(is.null(gene_mat)) {
-    stop("Arguments `gene_mat`, `to`, and `species` cannot all be NULL.")
+    stop("Either `gene_mat` or `to` must be provided.")
   }
   
   if(is.vector(gene_mat) && length(gene_mat) == 2) {
@@ -92,8 +90,17 @@ rename_genes <- function(x, gene_mat = NULL, to = NULL, species = NULL, ...) {
               ". Using the first match for each.")
     }
     # If no new name is found, keep the original.
-    genes[!is.na(index)] <- new_names[index[!is.na(index)]]
-    return(unname(genes))
+    renamed <- genes
+    renamed[!is.na(index)] <- new_names[index[!is.na(index)]]
+    # Warn if genes that had different names now share a name (for example, 
+    # if two genes are mapped to the same symbol).
+    is_shared <- duplicated(renamed) & !duplicated(genes)
+    if(any(is_shared)) {
+      warning("After renaming, more than one gene is named: ", 
+              paste(unique(renamed[is_shared]), collapse = ", "), 
+              ". Results for these genes will be hard to tell apart.")
+    }
+    return(unname(renamed))
   }
   
   if(inherits(x, "dnapath") || inherits(x, "dnapath_list")) {
@@ -123,15 +130,14 @@ rename_genes <- function(x, gene_mat = NULL, to = NULL, species = NULL, ...) {
 #' or a pathway list. 
 #' @return Returns a vector containing all the genes in `x`.
 #' @seealso 
-#' \code{\link{rename_genes}}, \code{\link{entrez_to_symbol}}, 
-#' \code{\link{symbol_to_entrez}}
+#' \code{\link{rename_genes}}, \code{\link{map_gene_ids}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' genes <- get_genes(results)
 get_genes <- function(x) {
   if(inherits(x, "dnapath_list")) {
@@ -171,11 +177,11 @@ get_genes <- function(x) {
 #' (its `length()` is 0).
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' results_sig <- filter_pathways(results)
 filter_pathways <- function(x, alpha_pathway = NULL, monotonized = FALSE) {
   if(!inherits(x, "dnapath_list"))
@@ -283,17 +289,24 @@ summarize_genes_for_pathway <- function(x, alpha = NULL, monotonized = FALSE) {
 #' Defaults to 0.1 or the minimum possible threshold for the number
 #' of permutations performed, whichever is greater.
 #' @param monotonized If TRUE, monotonized p-values are used.
-#' @return A tibble summarizing the differential connectivity of genes in
-#' the pathway.
+#' @return A tibble with one row for each pathway and the columns: `pathway`,
+#' the pathway name; `dc_score`, the differential connectivity score of the 
+#' pathway; `p_value`, its p-value; `n_genes`, the number of the pathway's 
+#' genes that are in the expression data (these are the genes that were 
+#' analyzed); `n_dc`, the number of those genes that are differentially 
+#' connected (p-value at most `alpha_gene`); `mean_expr1` and `mean_expr2`, 
+#' the average expression of the analyzed genes in each group; and 
+#' `pathway_size`, the number of genes in the pathway, including any that 
+#' are not in the expression data.
 #' @seealso 
 #' \code{\link{summarize_genes}}, \code{\link{summarize_edges}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' summarize_pathways(results)
 summarize_pathways <- function(x, alpha = 1, alpha_gene = 0.1,
                                monotonized = FALSE) {
@@ -337,14 +350,19 @@ summarize_pathways <- function(x, alpha = 1, alpha_gene = 0.1,
                           n_genes = integer(),
                           n_dc = integer(),
                           mean_expr1 = double(),
-                          mean_expr2 = double()))
+                          mean_expr2 = double(),
+                          pathway_size = integer()))
   
   # Remove any pathways that have high DC p-value.
   x <- x[index]
   pathway <- names(x)
   d_pathway <- sapply(x$pathway, function(x) x$d_pathway)
   p_value <- p_value[index]
-  n_genes <- sapply(x$pathway, function(x) x$n_genes)
+  # The number of genes analyzed, and the size of the pathway (which can be 
+  # larger, if some of its genes are not in the expression data).
+  n_genes <- unname(vapply(x$pathway, function(x) length(x$genes), integer(1)))
+  pathway_size <- unname(vapply(x$pathway, function(x) as.integer(x$n_genes), 
+                                integer(1)))
   
   if(is.null(alpha_gene)) {
     alpha_gene <- 0.1
@@ -382,7 +400,8 @@ summarize_pathways <- function(x, alpha = 1, alpha_gene = 0.1,
                        n_genes = n_genes,
                        n_dc = n_genes_dc,
                        mean_expr1 = mean_expr1,
-                       mean_expr2 = mean_expr2)
+                       mean_expr2 = mean_expr2,
+                       pathway_size = pathway_size)
   
   alpha_gene <- round(alpha_gene, 3)
   colnames(df)[5] <- paste0("n_dc (", ifelse(alpha_gene == 0, 
@@ -406,11 +425,11 @@ summarize_pathways <- function(x, alpha = 1, alpha_gene = 0.1,
 #' \code{\link{summarize_pathways}}, \code{\link{summarize_edges}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' summarize_genes(results) # Summary of genes across all pathways.
 #' summarize_genes(results[[1]]) # Summary of genes within the first pathway.
 summarize_genes <- function(x, alpha = 0.1, monotonized = FALSE) {
@@ -497,11 +516,11 @@ summarize_genes <- function(x, alpha = 0.1, monotonized = FALSE) {
 #' \code{\link{summarize_pathways}}, \code{\link{summarize_genes}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' summarize_edges(results[[1]])
 summarize_edges <- function(x, alpha = 0.1, monotonized = FALSE, 
                             require_dc_genes = FALSE) {
@@ -639,13 +658,13 @@ check_edges_stored <- function(x) {
 #' of permutations performed in the analysis.
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 5)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 5)
 #' get_min_alpha(results) # 1 / (5 + 1) = 0.167
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' get_min_alpha(results) # 1 / (10 + 1) = 0.091
 get_min_alpha <- function(x) {
   if(inherits(x, "dnapath")) {

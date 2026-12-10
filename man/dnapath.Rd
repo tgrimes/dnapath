@@ -17,6 +17,7 @@ dnapath(
   early_stop = TRUE,
   n_exceed = 10,
   keep_edges = "all",
+  standardize = TRUE,
   ...
 )
 }
@@ -32,7 +33,7 @@ group.}
 \item{pathway_list}{A single vector or list of vectors containing gene names
 to indicate pathway membership. The vectors are used to subset the columns
 of the matrices in \code{x}. A pathway list can be obtained using
-\code{\link{get_reactome_pathways}}. If NULL, then the entire expression
+\code{\link{get_pathways}} or \code{\link{read_gmt}}. If NULL, then the entire expression
 dataset is analyzed as a single network (this approach is not recommended
 unless there are only a small number of genes).}
 
@@ -101,6 +102,14 @@ test ran to completion, and are dropped for pathways that were stopped early
 (see \code{early_stop}). The edge-level summaries and plots are then unavailable
 for the early-stopped pathways; their pathway-level and gene-level results
 are unaffected.}
+
+\item{standardize}{If TRUE (the default), each gene is standardized within
+each group before the networks are estimated and the permutation test is
+run, so that differences in a gene's mean expression or variance between
+the groups do not distort the test. Set to FALSE to use the data as they
+are, as in versions of dnapath before 1.0 and in
+\insertCite{grimes19;textual}{dnapath}. See the section on standardization
+below.}
 
 \item{...}{Additional arguments are passed into the network inference function.}
 }
@@ -212,12 +221,68 @@ in the results (\code{n_perm} within each pathway's results), along with an
 indicator of whether the pathway was stopped early (\code{early_stop}).
 }
 
+\section{Standardization within groups}{
+
+The question a differential network analysis asks is whether genes are
+\emph{connected} differently in the two groups: whether they rise and fall
+together in a different way. It is not asking whether their average levels
+or their variability differ; that is what a differential expression
+analysis asks. The permutation test, however, is sensitive to both. It
+shuffles the group labels, so each shuffled "group" is a mix of samples
+from the two real groups. If a gene's average expression differs between
+the groups, mixing them makes the genes with such differences look
+correlated with each other, even if the genes are not connected at all.
+The shuffled networks then differ for a reason that has nothing to do with
+connectivity, and the test compares the real networks against the wrong
+baseline.
+
+Formally, permuting the labels tests the null hypothesis that the two
+groups have the same joint distribution. The hypothesis of interest is
+weaker: the two groups have the same correlation structure, but each gene
+may have a different mean and variance in each group. In simulations
+where the two groups had the same network, a difference in mean expression
+made the test very conservative (pathways that are differentially
+expressed lost almost all power to detect differential connectivity), and
+a difference in variance made it liberal (too many false positives).
+
+With \code{standardize = TRUE}, each gene is centered and scaled within each
+group (to mean 0 and standard deviation 1) before the analysis. The
+permutation test then compares the groups' correlation structures. For
+network inference methods that depend only on the correlations or ranks
+of the expression values within each group (such as \code{\link{run_pcor}},
+\code{\link{run_corr}}, and the methods based on Spearman correlation),
+the estimated networks and the DC scores are unchanged; only the
+permutation test is affected. The mean expression shown in the summaries
+and plots is computed from the original data.
+
+The following assumptions and approximations apply:
+\itemize{
+\item \strong{The test is approximate.} The permutation test of the
+original data is exact. After standardizing, the samples are only
+approximately interchangeable, since each group's means and standard
+deviations are estimated from that group. In simulations with 40 to 100
+samples, the false positive rate stayed close to the nominal level; with
+very small groups the approximation may be poorer.
+\item \strong{Group probabilities.} If \code{group_labels} gives the
+probability that each sample belongs to each group, the groups cannot
+be standardized separately. Instead, each gene is centered using a model
+for its mean: the expected expression of a sample is
+\eqn{w \mu_1 + (1 - w) \mu_2}, where \eqn{w} is its probability of
+belonging to group 1 and \eqn{\mu_1} and \eqn{\mu_2} are estimated by
+least squares. The genes are not scaled, because scaling based on the
+group probabilities made the test liberal in simulations. With group
+probabilities, differences in variance between the groups therefore make
+the test conservative, and a difference in mean expression still reduces
+power when many samples have uncertain group membership.
+}
+}
+
 \examples{
-data(meso)
-data(p53_pathways)
+data(psoriasis)
+data(psoriasis_pathways)
 set.seed(0)
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-                   group_labels = meso$groups, n_perm = 10)
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups, n_perm = 10)
 results
 summary(results) # Summary over all pathways in the pathway list.
 # Remove results for pathways with p-values above 0.2.
@@ -231,8 +296,8 @@ if(requireNamespace("igraph", quietly = TRUE)) plot(results[[1]])
 
 # Use ... to adjust arguments in the network inference function.
 # For example, using run_corr() with method = "spearman":
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-                   group_labels = meso$groups, n_perm = 10,
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups, n_perm = 10,
                    network_inference = run_corr,
                    method = "spearman")
 results

@@ -23,11 +23,11 @@
 #' See \code{\link{plot_network}} for details.
 #' @export
 #' @examplesIf requireNamespace("igraph", quietly = TRUE)
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' # Plot of the differential network for pathway 1.
 #' plot(results[[1]]) 
 #' # Plot of the differential network for pathway 1; remove any edges from
@@ -204,11 +204,11 @@ plot.dnapath <- function(x, alpha = NULL, monotonized = FALSE,
 #' \insertRef{seqnet}{dnapath}
 #' @export
 #' @examplesIf requireNamespace("ggplot2", quietly = TRUE)
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' # Plot of the marginal association between the first two genes.
 #' genes <- get_genes(results)[1:2]
 #' g <- plot_pair(results, genes[1], genes[2])
@@ -278,25 +278,28 @@ plot_pair <- function(x, gene_A, gene_B, method = "loess", alpha = 0.5,
 #' \code{\link{plot_network}} function, as illustrated in the examples below.
 #' @export
 #' @examplesIf requireNamespace("igraph", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
-#' # Extract the two estimated association networks for the first pathway
-#' nw <- get_networks(results[[1]])
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
+#' # Extract the two estimated association networks for the IL-36 pathway.
+#' nw <- get_networks(results[[3]])
 #' # Plot the networks using the plot_network function.
 #' # Note that the `compare_graph` argument is used so that the same node layout
 #' # is used across all of the plots.
 #' # Plot the two networks (in separate plots)
 #' g <- plot_network(nw[[1]])
-#' plot_network(nw[[1]], compare_graph = g)
-#' # Plot of the differential network for pathway 1.
+#' plot_network(nw[[2]], compare_graph = g)
+#' # Plot of the differential network for the pathway.
 #' # Again, the `compare_graph` argument is used to maintain the same layout.
-#' plot(results[[1]], compare_graph = g)
-#' # We see that genes 51230 and 7311 show strong differential connectivity.
-#' # The plot_pair() function can be used to investigate these two genes further.
-#' plot_pair(results[[1]], "51230", "7311")
+#' plot(results[[3]], compare_graph = g)
+#' # The edges, ordered by the evidence of differential connectivity.
+#' edges <- summary(results[[3]], by_gene = FALSE)
+#' edges
+#' # The plot_pair() function shows the expression of the two genes of an edge.
+#' genes <- strsplit(edges$edges[1], " - ")[[1]]
+#' plot_pair(results[[3]], genes[1], genes[2])
 get_networks <- function(x) {
   if(!inherits(x, "dnapath")) 
     stop(paste0("'", deparse(substitute(x)), "' is not a 'dnapath' object."))

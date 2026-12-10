@@ -20,18 +20,25 @@ of permutations performed, whichever is greater.}
 \item{monotonized}{If TRUE, monotonized p-values are used.}
 }
 \value{
-A tibble summarizing the differential connectivity of genes in
-the pathway.
+A tibble with one row for each pathway and the columns: \code{pathway},
+the pathway name; \code{dc_score}, the differential connectivity score of the
+pathway; \code{p_value}, its p-value; \code{n_genes}, the number of the pathway's
+genes that are in the expression data (these are the genes that were
+analyzed); \code{n_dc}, the number of those genes that are differentially
+connected (p-value at most \code{alpha_gene}); \code{mean_expr1} and \code{mean_expr2},
+the average expression of the analyzed genes in each group; and
+\code{pathway_size}, the number of genes in the pathway, including any that
+are not in the expression data.
 }
 \description{
 Summarize the differential connectivity of pathways.
 }
 \examples{
-data(meso)
-data(p53_pathways)
+data(psoriasis)
+data(psoriasis_pathways)
 set.seed(0)
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-                   group_labels = meso$groups, n_perm = 10)
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups, n_perm = 10)
 summarize_pathways(results)
 }
 \seealso{

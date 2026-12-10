@@ -6,6 +6,8 @@ Authors@R: c(person("Tyler", "Grimes", email = "tylerlukegrimes@gmail.com", role
 Description: Integrates pathway information into the differential network analysis of two gene expression datasets as described in Grimes, Potter, and Datta (2019) <doi:10.1038/s41598-019-41918-3>. Provides summary functions to break down the results at the pathway, gene, or individual connection level. The differential networks for each pathway of interest can be plotted, and the visualization will highlight any differentially expressed genes and all of the gene-gene associations that are significantly differentially connected.
 Depends: R (>= 3.6)
 License: GPL-2 | GPL-3
+URL: https://github.com/tgrimes/dnapath
+BugReports: https://github.com/tgrimes/dnapath/issues
 LazyData: true
 Imports: Rcpp (>= 1.0.1), Rdpack, tibble, stats, graphics, grDevices,
         utils, parallel
@@ -13,9 +15,9 @@ RdMacros: Rdpack
 LinkingTo: Rcpp
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-Suggests: testthat (>= 3.0.0), knitr, rmarkdown, readr, igraph, ggplot2,
-        corpcor, curl, wCorr, bc3net, huge, GENIE3, minet,
-        AnnotationDbi, reactome.db, biomaRt
+Suggests: testthat (>= 3.0.0), knitr, rmarkdown, igraph, ggplot2, msigdbr (>= 24.1.0),
+        AnnotationDbi, org.Hs.eg.db, corpcor, wCorr, bc3net, huge, GENIE3,
+        minet
 Config/testthat/edition: 3
 VignetteBuilder: knitr
 NeedsCompilation: yes
