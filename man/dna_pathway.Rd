@@ -12,6 +12,11 @@ dna_pathway(
   permutations,
   lp = 2,
   verbose = FALSE,
+  early_stop = FALSE,
+  n_exceed = 10,
+  keep_edges = "all",
+  pathway_genes = NULL,
+  subset_x = TRUE,
   ...
 )
 }
@@ -34,16 +39,34 @@ permutation testing. If \code{NULL}, the permutation tests are not performed.}
 scores. (Note: If a vector is provided, then the results are returned as
 a list of \code{dnapath_list} objects, one result for each value of \code{lp}. This
 option is available so that network inference methods only need to be run
-once for each pathway when multple values of \code{lp} are being considered. This
+once for each pathway when multiple values of \code{lp} are being considered. This
 may be useful when conducting simulation studies).}
 
 \item{verbose}{Set to TRUE to turn on messages.}
+
+\item{early_stop}{If TRUE, the permutations stop once \code{n_exceed} of the
+permuted pathway scores are at least as large as the observed pathway
+score. See \code{\link{dnapath}} for details.}
+
+\item{n_exceed}{The number of exceedances required to stop early.}
+
+\item{keep_edges}{Either "all" or "completed". If "completed", the
+edge-level results are not stored if the pathway was stopped early.}
+
+\item{pathway_genes}{(Optional) The indices of the columns in \code{x} that
+correspond to the genes in the pathway. If NULL, these are found by
+matching \code{pathway} to the column names of \code{x}.}
+
+\item{subset_x}{If FALSE, then \code{x} is assumed to already contain only the
+columns for the genes in the pathway.}
 
 \item{...}{Additional arguments are passed into the network inference function.}
 }
 \value{
 A list containing the results of the differential network analysis
-for a single pathway.
+for a single pathway. If the network inference method returned any
+non-finite association scores (which are set to 0), the list has the
+attribute \code{nonfinite} set to TRUE.
 }
 \description{
 This is an internal function used by \code{\link{dnapath}} to conduct

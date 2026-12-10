@@ -17,5 +17,14 @@ d_pathwayC(nw1, nw2, lp)
 The differential network score for the pathway.
 }
 \description{
-Calculates differential network score for an entire pathway.
+Calculates differential network score for an entire pathway. With the
+association scores \eqn{S^1} and \eqn{S^2} of the two networks and
+\eqn{E} the set of all pairs of genes in the pathway, the score is
+\deqn{\left(\frac{1}{|E|} \sum_{(i, j) \in E} |S^1_{ij} - S^2_{ij}|^{lp}\right)^{1 / lp}}{(sum_E |S1_ij - S2_ij|^lp / |E|)^(1 / lp)}
+if \code{lp} is at least 1; if \code{lp} is below 1, the outer exponent is removed
+\insertCite{grimes19}{dnapath}.
 }
+\references{
+\insertRef{grimes19}{dnapath}
+}
+\keyword{internal}

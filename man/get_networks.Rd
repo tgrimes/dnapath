@@ -21,6 +21,7 @@ The two matrices can be plotted using the
 \code{\link{plot_network}} function, as illustrated in the examples below.
 }
 \examples{
+\dontshow{if (requireNamespace("igraph", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 data(meso)
 data(p53_pathways)
 set.seed(0)
@@ -40,4 +41,5 @@ plot(results[[1]], compare_graph = g)
 # We see that genes 51230 and 7311 show strong differential connectivity.
 # The plot_pair() function can be used to investigate these two genes further.
 plot_pair(results[[1]], "51230", "7311")
+\dontshow{\}) # examplesIf}
 }

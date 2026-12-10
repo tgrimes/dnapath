@@ -31,7 +31,7 @@
 #' @references
 #' \insertRef{seqnet}{dnapath}
 #' @export
-#' @examples
+#' @examplesIf requireNamespace("igraph", quietly = TRUE)
 #' data(meso)
 #' data(p53_pathways)
 #' set.seed(0)
@@ -47,6 +47,7 @@ plot_network <- function(network, compare_graph = NULL, as_subgraph = FALSE,
                          generate_layout = igraph::nicely,
                          include_vertex_labels = TRUE,
                          display_plot = TRUE, ...) {
+  check_igraph()
   if(!is.matrix(network)) {
     stop("Argument 'network' must be a matrix.")
   }
@@ -61,7 +62,7 @@ plot_network <- function(network, compare_graph = NULL, as_subgraph = FALSE,
   }
   rownames(network) <- colnames(network) # Ensure dimnames are symmetric too.
   if(!is.null(compare_graph)) {
-    if(!is(compare_graph, "dnapath_network_plot"))
+    if(!inherits(compare_graph, "dnapath_network_plot"))
       stop("Argument 'compare_graph' must be a 'dnapath_network_plot' object.")
     if((nrow(compare_graph$coords) != ncol(network)) &&
        !all(attr(igraph::V(compare_graph$graph), "names") %in% colnames(network)))
@@ -184,6 +185,7 @@ plot_network <- function(network, compare_graph = NULL, as_subgraph = FALSE,
 #' @return Plots the network and invisibly returns \code{x}.
 #' @export
 plot.dnapath_network_plot <- function(x, ...) {
+  check_igraph()
   plot(x$graph, vertex.color = x$vertex.color, vertex.label.font = x$vertex.label.font,
       vertex.size = x$vertex.size, vertex.frame.color = x$vertex.frame.color,
       vertex.label.color = x$vertex.label.color, vertex.label.cex = x$vertex.label.cex,
@@ -191,4 +193,19 @@ plot.dnapath_network_plot <- function(x, ...) {
       layout = x$coords, mark.groups = x$mark.groups, mark.shape = x$mark.shape,
       mark.col = x$mark.col, mark.border = x$mark.border, ...)
   invisible(x)
+}
+
+#' Check that the igraph package is available
+#' 
+#' The network plots are drawn using the `igraph` package.
+#' 
+#' @return Returns TRUE (invisibly) if `igraph` is installed; otherwise an 
+#' error is generated.
+#' @keywords internal
+check_igraph <- function() {
+  if(!requireNamespace("igraph", quietly = TRUE)) {
+    stop("The `igraph` package must be installed to plot networks. It can be ",
+         'installed using install.packages("igraph").')
+  }
+  invisible(TRUE)
 }

@@ -14,8 +14,17 @@ d_edgesC(nw1, nw2, lp)
 \item{lp}{The lp value to use.}
 }
 \value{
-A matrix of differential network scores for the edges.
+A vector of differential network scores for the edges, ordered as
+the lower triangle of the association matrix (read by column).
 }
 \description{
-Calculates differential network score for each edge in a network
+Calculates differential network score for each edge in a network. With
+the association scores \eqn{S^1} and \eqn{S^2} of the two networks, the
+score for the edge between genes i and j is
+\eqn{|S^1_{ij} - S^2_{ij}|} if \code{lp} is at least 1, and
+\eqn{|S^1_{ij} - S^2_{ij}|^{lp}} otherwise \insertCite{grimes19}{dnapath}.
 }
+\references{
+\insertRef{grimes19}{dnapath}
+}
+\keyword{internal}

@@ -50,14 +50,16 @@ See \code{\link{plot_network}} for details.
 Uses \code{\link{plot_network}} to render the differential network.
 }
 \examples{
+\dontshow{if (requireNamespace("igraph", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 data(meso)
 data(p53_pathways)
 set.seed(0)
 results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
                    group_labels = meso$groups, n_perm = 10)
 # Plot of the differential network for pathway 1.
-plot(results[[1]])
+plot(results[[1]]) 
 # Plot of the differential network for pathway 1; remove any edges from
 # the plot that have p-values above 0.1.
-plot(results[[1]], alpha = 0.1)
+plot(results[[1]], alpha = 0.1) 
+\dontshow{\}) # examplesIf}
 }

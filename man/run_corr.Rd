@@ -35,6 +35,14 @@ A p by p matrix of association scores.
 Conducts co-expression analysis using correlation for association measure.
 Can be used for the \code{network_inference} argument in \code{\link{dnapath}}.
 }
+\details{
+If the weights are all 0 or 1 (known group labels), the usual correlation
+is computed on the samples with weight 1. Otherwise (probabilistic group
+labels), the weighted correlation is computed: the weighted Pearson
+correlation of two genes is their weighted covariance divided by the
+product of their weighted standard deviations, and the weighted Spearman
+correlation is the weighted Pearson correlation of the weighted ranks.
+}
 \examples{
 data(meso)
 data(p53_pathways)
@@ -70,7 +78,7 @@ nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 
 # (Optional) Plot the network (based on igraph plotting).
 # First rename entrezgene IDs into gene symbols.
-plot_network(nw_list[[1]])
+if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 }
 }
 \seealso{

@@ -5,16 +5,10 @@ NULL
 #' @importFrom Rdpack reprompt
 #' @importFrom stats approx cov2cor cor density dnorm median
 #' @importFrom utils combn head tail
-#' @importFrom methods is
 #' @importFrom graphics par plot
 #' @importFrom grDevices rgb adjustcolor
-#' @importFrom gtools permutations
-#' @importFrom curl has_internet
-#' @importFrom igraph V E
-#' @importFrom corpcor pcor.shrink
+#' @importFrom Rcpp evalCpp
 NULL
 
-#' @import Rcpp
-#' @import dplyr
-#' @import ggplot2
-NULL
+# `.data` is the pronoun used inside ggplot2::aes() in plot_pair().
+utils::globalVariables(".data")

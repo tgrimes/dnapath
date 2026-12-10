@@ -11,13 +11,15 @@ filter_pathways(x, alpha_pathway = NULL, monotonized = FALSE)
 
 \item{alpha_pathway}{Threshold for pathway p-values to determine significance.
 If NULL, defaults to 0.05 or the minimum possible threshold (based on the
-number of permutatiosn that were run).}
+number of permutations that were run).}
 
 \item{monotonized}{If TRUE, monotonized p-values are used.}
 }
 \value{
 A 'dnapath_list' object containing only those pathways with differential
-connectivity p-values below \code{alpha}.
+connectivity p-values below \code{alpha}, sorted by their DC score. If no
+pathways meet the threshold, a 'dnapath_list' with no pathways is returned
+(its \code{length()} is 0).
 }
 \description{
 Remove pathways with non-significant DC scores.

@@ -2,7 +2,7 @@
 % Please edit documentation in R/methods.R
 \name{run_pcor}
 \alias{run_pcor}
-\title{Wrapper for partial correlations from corpcor}
+\title{Wrapper for shrinkage partial correlations}
 \usage{
 run_pcor(x, weights = NULL, ranks = FALSE, verbose = FALSE, ...)
 }
@@ -14,9 +14,10 @@ apply the probabilistic group labels to each observation when estimating the
 group-specific network.}
 
 \item{ranks}{If TRUE, the gene expression values will be converted to ranks
-(across samples) prior to covariance estimation.}
+(across samples) prior to covariance estimation. If the weights are not all
+0 or 1, weighted ranks are used (see \code{\link{run_corr}}).}
 
-\item{verbose}{Argument is passed into \code{\link[corpcor]{pcor.shrink}}.}
+\item{verbose}{If TRUE, the estimated shrinkage intensity is printed.}
 
 \item{...}{Additional arguments are ignored.}
 }
@@ -24,11 +25,20 @@ group-specific network.}
 A p by p matrix of association scores.
 }
 \description{
-Conducts co-expression analysis using full partial correlations; these are
-computed using the shrinkage approach for covariance estimation
-\insertCite{schafer05}{dnapath} from the
-\code{corpcor} package \insertCite{corpcor}{dnapath}.
+Conducts co-expression analysis using full partial correlations. A partial
+correlation measures the association between two genes after accounting
+for all of the other genes in the pathway. These are computed from the
+shrinkage estimate of the correlation matrix \insertCite{schafer05}{dnapath},
+which remains well-behaved when there are more genes than samples.
 Can be used for the \code{network_inference} argument in \code{\link{dnapath}}.
+}
+\details{
+The estimate is the same as the one given by \code{pcor.shrink()} in the
+\code{corpcor} package \insertCite{corpcor}{dnapath}, but it is computed by an
+implementation in this package that is faster for pathway-sized problems
+(see \code{\link{pcor_shrinkC}}). In the rare case that the estimated
+shrinkage intensity is zero and the sample correlation matrix is singular,
+a pseudoinverse is used (as is done in \code{corpcor}).
 }
 \examples{
 data(meso)
@@ -62,7 +72,7 @@ nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 
 # (Optional) Plot the network (based on igraph plotting).
 # First rename entrezgene IDs into gene symbols.
-plot_network(nw_list[[1]])
+if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 }
 }
 \references{

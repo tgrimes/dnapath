@@ -9,7 +9,7 @@
 \arguments{
 \item{x}{A 'dnapath_list' object.}
 
-\item{...}{Additional paramters are passed into
+\item{...}{Additional parameters are passed into
 \code{\link{summary.dnapath_list}}.}
 }
 \value{

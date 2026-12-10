@@ -13,7 +13,7 @@
 #' specified when `to` is used. 
 #' @param species (Optional) Must be specified when setting `to = "symbol"`. This
 #' argument is passed into \code{\link{entrez_to_symbol}}.
-#' @param ... Additional arugments are passed into \code{\link{entrez_to_symbol}}
+#' @param ... Additional arguments are passed into \code{\link{entrez_to_symbol}}
 #' in the case that `to` and `species` are specified. This may be useful to
 #' specify the `dir_save` argument to save the mapping obtained from
 #' biomaRt for offline use.
@@ -41,7 +41,7 @@
 rename_genes <- function(x, gene_mat = NULL, to = NULL, species = NULL, ...) {
   if(!is.null(to)) {
     if(is.null(species)) {
-      stop("species must be specifed when using to.")
+      stop("species must be specified when using to.")
     }
     if(grepl("symbol", to[1], ignore.case = TRUE)) {
       
@@ -62,55 +62,52 @@ rename_genes <- function(x, gene_mat = NULL, to = NULL, species = NULL, ...) {
          "of length 2.")
   }
   
-  # Check if either column in gene_mat is a factor. If so, coerce into character.
-  if(is.factor(gene_mat[, 1])) 
-    gene_mat[, 1] <- as.character(gene_mat[, 1])
-  if(is.factor(gene_mat[, 2])) 
-    gene_mat[, 2] <- as.character(gene_mat[, 2])
+  # Extract the current and new names from gene_mat. If either column is a 
+  # factor, coerce it into character.
+  get_column <- function(k) {
+    if(is.data.frame(gene_mat)) {
+      vals <- gene_mat[[k]]
+    } else {
+      vals <- gene_mat[, k]
+    }
+    if(is.factor(vals)) {
+      vals <- as.character(vals)
+    }
+    return(vals)
+  }
+  old_names <- get_column(1)
+  new_names <- get_column(2)
   
-  if(is(x, "dnapath") || is(x, "dnapath_list")) {
-    new_gene_names <- x$param$gene_names # Start with the old names.
-    # Subset gene_mat onto genes contained in the dnapath results.
-    gene_mat <- gene_mat[gene_mat[, 1] %in% new_gene_names, ]
-    # Update old genes with new gene name.
-    new_gene_names <- unname(sapply(new_gene_names, function(x) {
-      index <- which(gene_mat[, 1] == x)
-      if(length(index) == 0)
-        return(x) # No new name found, keep original.
-      if(length(index) > 1)
-        warning("Duplicate names found for ", x, ".")
-      return(gene_mat[index, 2])
-    }))
-    
-    index_cols <- match(x$param$gene_names, colnames(x$param$x))
+  # Maps a vector of gene names onto their new names. All of the genes are 
+  # looked up in a single pass using match(). 
+  update_names <- function(genes) {
+    index <- match(genes, old_names)
+    # Warn if any of these genes have more than one new name in the mapping; 
+    # the first one is used.
+    is_duplicated <- old_names[index[!is.na(index)]] %in% 
+      old_names[duplicated(old_names)]
+    if(any(is_duplicated)) {
+      warning("Duplicate names found for ", 
+              paste(unique(genes[!is.na(index)][is_duplicated]), collapse = ", "), 
+              ". Using the first match for each.")
+    }
+    # If no new name is found, keep the original.
+    genes[!is.na(index)] <- new_names[index[!is.na(index)]]
+    return(unname(genes))
+  }
+  
+  if(inherits(x, "dnapath") || inherits(x, "dnapath_list")) {
+    new_gene_names <- update_names(x$param$gene_names)
     x$param$gene_names <- new_gene_names
     colnames(x$param$x) <- new_gene_names
     
   } else if(is.list(x) &&
             (all(sapply(x, is.character)) || all(sapply(x, is.numeric)))) {
     # If x appears to be a pathway_list, then update its gene names.
-    
-    # Update old genes with new gene name.
-    x <- lapply(x, function(gene_set) {
-      unname(sapply(gene_set, function(gene) {
-        index <- which(gene_mat[, 1] == gene)
-        if(length(index) == 0)
-          return(gene) # No new name found, keep original.
-        if(length(index) > 1)
-          warning("Duplicate names found for ", gene, ".")
-        return(gene_mat[index, 2])
-      }))
-    })
+    x <- lapply(x, update_names)
   } else if(is.character(x) || is.numeric(x)) {
     # If x appears to be a single pathway (a vector of strings), update its names.
-    x <- unname(sapply(x, function(gene) {
-      index <- which(gene_mat[, 1] == gene)
-      if(length(index) == 0)
-        return(gene) # No new name found, keep original.
-      if(length(index) > 1)
-        warning("Duplicate names found for ", gene, ".")
-      return(gene_mat[index, 2])
-    }))
+    x <- update_names(x)
   } else {
     stop(deparse(substitute(x)), " must be a 'dnapath_list' or 'dnapath'", 
          " object, a pathway list, or a vector of gene names.")
@@ -137,9 +134,9 @@ rename_genes <- function(x, gene_mat = NULL, to = NULL, species = NULL, ...) {
 #'                    group_labels = meso$groups, n_perm = 10)
 #' genes <- get_genes(results)
 get_genes <- function(x) {
-  if(is(x, "dnapath_list")) {
+  if(inherits(x, "dnapath_list")) {
     genes <- x$param$gene_names
-  } else if(is(x, "dnapath")) {
+  } else if(inherits(x, "dnapath")) {
     index <- x$pathway$genes
     genes <- x$param$gene_names[index]
   } else if(is.list(x) &&
@@ -166,10 +163,12 @@ get_genes <- function(x) {
 #' @param x A 'dnapath_list' object from \code{\link{dnapath}}.
 #' @param alpha_pathway Threshold for pathway p-values to determine significance.
 #' If NULL, defaults to 0.05 or the minimum possible threshold (based on the
-#' number of permutatiosn that were run).
+#' number of permutations that were run).
 #' @param monotonized If TRUE, monotonized p-values are used.
 #' @return A 'dnapath_list' object containing only those pathways with differential
-#' connectivity p-values below `alpha`.
+#' connectivity p-values below `alpha`, sorted by their DC score. If no 
+#' pathways meet the threshold, a 'dnapath_list' with no pathways is returned 
+#' (its `length()` is 0).
 #' @export
 #' @examples 
 #' data(meso)
@@ -179,7 +178,7 @@ get_genes <- function(x) {
 #'                    group_labels = meso$groups, n_perm = 10)
 #' results_sig <- filter_pathways(results)
 filter_pathways <- function(x, alpha_pathway = NULL, monotonized = FALSE) {
-  if(!is(x, "dnapath_list"))
+  if(!inherits(x, "dnapath_list"))
     stop(deparse(substitute(x)), " is not a 'dnapath_list' object.")
   
   if(is.null(alpha_pathway)) {
@@ -192,19 +191,17 @@ filter_pathways <- function(x, alpha_pathway = NULL, monotonized = FALSE) {
   }
   
   if(monotonized) {
-    index <- which(sapply(x$pathway, 
-                          function(path) path$p_value_path_mono <= alpha_pathway))
+    index <- which(vapply(x$pathway, function(path) {
+      isTRUE(path$p_value_path_mono <= alpha_pathway)
+    }, logical(1)))
   } else {
-    index <- which(sapply(x$pathway, 
-                          function(path) path$p_value_path <= alpha_pathway))
+    index <- which(vapply(x$pathway, function(path) {
+      isTRUE(path$p_value_path <= alpha_pathway)
+    }, logical(1)))
   }
   
-  if(length(index) > 0) {
-    x <- subset(x, pathways = index)
-  } else {
-    return(NULL)
-  }
-  
+  # Note: if no pathways meet the threshold, the result contains no pathways.
+  x <- x[index]
   x <- sort(x)
   return(x)
 }
@@ -220,7 +217,7 @@ filter_pathways <- function(x, alpha_pathway = NULL, monotonized = FALSE) {
 #' the pathway.
 #' @keywords internal
 summarize_genes_for_pathway <- function(x, alpha = NULL, monotonized = FALSE) {
-  if(!is(x, "dnapath"))
+  if(!inherits(x, "dnapath"))
     stop(deparse(substitute(x)), " is not a 'dnapath' object.")
   
   if(is.null(alpha)) {
@@ -269,7 +266,7 @@ summarize_genes_for_pathway <- function(x, alpha = NULL, monotonized = FALSE) {
                        mean_expr1 = mean_expr[1, index],
                        mean_expr2 = mean_expr[2, index])
   
-  df <- dplyr::arrange(df, p_value, desc(pmax(mean_expr1, mean_expr2)))
+  df <- df[order(df$p_value, -pmax(df$mean_expr1, df$mean_expr2)), ]
   
   return(df)
 }
@@ -300,10 +297,10 @@ summarize_genes_for_pathway <- function(x, alpha = NULL, monotonized = FALSE) {
 #' summarize_pathways(results)
 summarize_pathways <- function(x, alpha = 1, alpha_gene = 0.1,
                                monotonized = FALSE) {
-  if(is(x, "dnapath")) {
+  if(inherits(x, "dnapath")) {
     # If a single pathway is provided, return a summary of the edges.
     return(summarize_edges(x))
-  } else if(!is(x, "dnapath_list")) {
+  } else if(!inherits(x, "dnapath_list")) {
     stop(deparse(substitute(x)), " is not a 'dnapath_list' or ",
          "'dnapath' object.")
   }
@@ -323,7 +320,9 @@ summarize_pathways <- function(x, alpha = 1, alpha_gene = 0.1,
     p_value <- sapply(x$pathway, function(path) path$p_value_path)
   }
   
-  if(alpha == 1) {
+  if(length(x) == 0) {
+    index <- NULL
+  } else if(alpha == 1) {
     # Include pathways with NA p-values, which can result from empty networks.
     index <- 1:length(p_value)
   } else {
@@ -373,9 +372,9 @@ summarize_pathways <- function(x, alpha = 1, alpha_gene = 0.1,
     mean_expr2[i] <- mean(mean_expr[2, index_genes])
   }
   
-  # Note, mean_expr are divided by n_genes, the total number of possible genes
-  # in the pathway. This way, if there are any missing genes from the expression
-  # profile, they are counted as having 0 expression.
+  # Note, the mean expression of a pathway is averaged over the pathway's genes
+  # that are present in the expression data; genes in the pathway that are 
+  # missing from the expression data do not contribute.
   
   df <- tibble::tibble(pathway = pathway,
                        dc_score = d_pathway,
@@ -415,9 +414,9 @@ summarize_pathways <- function(x, alpha = 1, alpha_gene = 0.1,
 #' summarize_genes(results) # Summary of genes across all pathways.
 #' summarize_genes(results[[1]]) # Summary of genes within the first pathway.
 summarize_genes <- function(x, alpha = 0.1, monotonized = FALSE) {
-  if(is(x, "dnapath")) {
+  if(inherits(x, "dnapath")) {
     return(summarize_genes_for_pathway(x, alpha, monotonized))
-  } else if(!is(x, "dnapath_list")) {
+  } else if(!inherits(x, "dnapath_list")) {
     stop(deparse(substitute(x)), " is not a 'dnapath_list' or ",
          "'dnapath' object.")
   }
@@ -468,7 +467,7 @@ summarize_genes <- function(x, alpha = 0.1, monotonized = FALSE) {
                        mean_expr1 = mean_expr[1, index],
                        mean_expr2 = mean_expr[2, index])
   
-  df <- dplyr::arrange(df, desc(n_dc), desc(pmax(mean_expr1, mean_expr2)))
+  df <- df[order(-df$n_dc, -pmax(df$mean_expr1, df$mean_expr2)), ]
   
   # Note, pathways containing a gene can be found by using:
   #  > subset(x, genes = gene_name)
@@ -506,13 +505,14 @@ summarize_genes <- function(x, alpha = 0.1, monotonized = FALSE) {
 #' summarize_edges(results[[1]])
 summarize_edges <- function(x, alpha = 0.1, monotonized = FALSE, 
                             require_dc_genes = FALSE) {
-  if(is(x, "dnapath_list"))
+  if(inherits(x, "dnapath_list"))
     stop("Summary of edges is not available for `dnapath_list` object. ",
          "Try again using a specific pathway, which can be done by ",
          "indexing the 'dnapath_list' object; for example ",
          deparse(substitute(x)), "[[1]] will access the first pathway.")
-  if(!is(x, "dnapath"))
+  if(!inherits(x, "dnapath"))
     stop(deparse(substitute(x)), " is not a 'dnapath' object.")
+  check_edges_stored(x)
   
   if(is.null(alpha)) {
     alpha <- 0.1
@@ -526,32 +526,23 @@ summarize_edges <- function(x, alpha = 0.1, monotonized = FALSE,
   # Note, d_edges, p_value_edges, nw1, nw2, etc. are lower tri of matrix,
   # and these fill the matrix by column.
   genes <- x$param$gene_names[x$pathway$genes]
-  edges <- sapply(combn(length(genes), 2, simplify = FALSE), 
-                  function(x) paste(genes[x[1]], genes[x[2]], sep = " - "))
+  # The two genes (as positions in the pathway) that each edge connects.
+  edge_genes <- edge_gene_index(length(genes))
   
   # Subset on x with p-values below alpha
   if(monotonized) {
     p_values <- x$pathway$p_value_edges_mono
-    
-    if(require_dc_genes) {
-      # Calculate the min of the p-values for the gene-level differential
-      # connectivity of the two genes corresponding to each edge.
-      p_values_gene_min <- 
-        apply(expand.grid(x$pathway$p_value_genes_mono, 
-                          x$pathway$p_value_genes_mono)[1:length(p_values), ],
-              1, min) 
-    }
+    p_values_genes <- x$pathway$p_value_genes_mono
   } else {
     p_values <- x$pathway$p_value_edges
-    
-    if(require_dc_genes) {
-      # Calculate the min of the p-values for the gene-level differential
-      # connectivity of the two genes corresponding to each edge.
-      p_values_gene_min <- 
-        apply(expand.grid(x$pathway$p_value_genes, 
-                          x$pathway$p_value_genes)[1:length(p_values), ],
-              1, min) 
-    }
+    p_values_genes <- x$pathway$p_value_genes
+  }
+  
+  if(require_dc_genes) {
+    # Calculate the min of the p-values for the gene-level differential
+    # connectivity of the two genes corresponding to each edge.
+    p_values_gene_min <- pmin(p_values_genes[edge_genes[, 1]], 
+                              p_values_genes[edge_genes[, 2]])
   }
   
   if(any(is.na(p_values))) {
@@ -579,8 +570,12 @@ summarize_edges <- function(x, alpha = 0.1, monotonized = FALSE,
   pathway <- names(x)
   if(is.null(pathway)) pathway <- "unnamed"
   
+  # Create the labels for the differentially connected edges.
+  edges <- paste(genes[edge_genes[index, 2]], genes[edge_genes[index, 1]], 
+                 sep = " - ")
+  
   df <- tibble::tibble(pathway = pathway,
-                       edges = edges[index],
+                       edges = edges,
                        dc_score = x$pathway$d_edges[index],
                        p_value = p_values[index],
                        nw1 = x$pathway$nw1[index],
@@ -590,11 +585,55 @@ summarize_edges <- function(x, alpha = 0.1, monotonized = FALSE,
 }
 
 
+#' Get the genes connected by each edge
+#' 
+#' The edge-level results for a pathway are stored as vectors that follow the 
+#' lower triangle of the association matrix, read by column. This function 
+#' gives the pair of genes that each element of those vectors corresponds to.
+#' 
+#' @param p The number of genes in the pathway.
+#' @return A matrix with p(p - 1)/2 rows and two columns. Each row contains
+#' the positions (within the pathway) of the two genes connected by that edge; 
+#' the first column is the larger of the two.
+#' @keywords internal
+edge_gene_index <- function(p) {
+  index <- which(lower.tri(matrix(0, p, p)), arr.ind = TRUE)
+  return(unname(index))
+}
+
+#' Check that edge-level results are available
+#' 
+#' Edge-level results are not stored for pathways whose permutation test was
+#' stopped early if `keep_edges = "completed"` was used in 
+#' \code{\link{dnapath}}. This function gives an informative error in that 
+#' case.
+#' 
+#' @param x A 'dnapath' object from \code{\link{dnapath}}.
+#' @return Returns TRUE (invisibly) if the edge-level results are available; 
+#' otherwise an error is generated.
+#' @keywords internal
+check_edges_stored <- function(x) {
+  if(is.null(x$pathway$nw1) || is.null(x$pathway$p_value_edges)) {
+    stop("The edge-level results were not stored for this pathway, because ",
+         "its permutation test was stopped early and `keep_edges = ",
+         '"completed"` was used. Re-run dnapath() with `keep_edges = "all"` ',
+         "to obtain them.")
+  }
+  invisible(TRUE)
+}
+
 #' Get the minimum alpha level for the permutation test
 #' 
 #' This method is used internally by several methods to determine the 
 #' minimum significance threshold (alpha value) that can be applied to the 
 #' permutation p-values obtained in the differential network analysis. 
+#' 
+#' With m permutations, the smallest p-value that can be obtained is 
+#' 1 / (m + 1). For a 'dnapath_list' object, m is the number of permutations
+#' that were requested (`n_perm`). For a single pathway (a 'dnapath' object), 
+#' m is the number of permutations that were performed for that pathway, 
+#' which is smaller than `n_perm` if its permutation test was stopped early 
+#' (see the `early_stop` argument in \code{\link{dnapath}}).
 #' @param x A 'dnapath_list' or 'dnapath' object from \code{\link{dnapath}}.
 #' @return The minimum alpha level that can be used based on the number
 #' of permutations performed in the analysis.
@@ -609,10 +648,16 @@ summarize_edges <- function(x, alpha = 0.1, monotonized = FALSE,
 #'                    group_labels = meso$groups, n_perm = 10)
 #' get_min_alpha(results) # 1 / (10 + 1) = 0.091
 get_min_alpha <- function(x) {
-  if(is(x, "dnapath") || is(x, "dnapath_list")) {
+  if(inherits(x, "dnapath")) {
+    # Use the number of permutations performed for this pathway, if available.
+    n_perm <- x$pathway$n_perm
+    if(is.null(n_perm) || is.na(n_perm) || n_perm < 1) {
+      n_perm <- x$param$n_perm
+    }
+    return(1 / (n_perm + 1))
+  } else if(inherits(x, "dnapath_list")) {
     return(1 / (x$param$n_perm + 1))
   } else {
     return(NA)
   }
 }
-

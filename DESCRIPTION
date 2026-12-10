@@ -1,24 +1,25 @@
 Package: dnapath
 Type: Package
 Title: Differential Network Analysis using Gene Pathways
-Version: 0.8
+Version: 1.0
 Authors@R: c(person("Tyler", "Grimes", email = "tylerlukegrimes@gmail.com", role = c("aut", "cre")), person("Somnath", "Datta", role = "aut"))
 Description: Integrates pathway information into the differential network analysis of two gene expression datasets as described in Grimes, Potter, and Datta (2019) <doi:10.1038/s41598-019-41918-3>. Provides summary functions to break down the results at the pathway, gene, or individual connection level. The differential networks for each pathway of interest can be plotted, and the visualization will highlight any differentially expressed genes and all of the gene-gene associations that are significantly differentially connected.
 Depends: R (>= 3.6)
 License: GPL-2 | GPL-3
 LazyData: true
-Imports: Rcpp (>= 1.0.1), corpcor, igraph, ggplot2, Rdpack,
-        dplyr, tibble, stats, methods, curl, graphics, grDevices,
-        gtools, utils, wCorr, parallel
+Imports: Rcpp (>= 1.0.1), Rdpack, tibble, stats, graphics, grDevices,
+        utils, parallel
 RdMacros: Rdpack
-LinkingTo: Rcpp, RcppArmadillo
+LinkingTo: Rcpp
 Encoding: UTF-8
-RoxygenNote: 7.3.2
-Suggests: testthat (>= 2.1.0), knitr, rmarkdown, markdown, xml2, readr,
-        bc3net, huge, GENIE3, minet, AnnotationDbi, reactome.db,
-        biomaRt
+Roxygen: list(markdown = TRUE)
+Suggests: testthat (>= 3.0.0), knitr, rmarkdown, readr, igraph, ggplot2,
+        corpcor, curl, wCorr, bc3net, huge, GENIE3, minet,
+        AnnotationDbi, reactome.db, biomaRt
+Config/testthat/edition: 3
 VignetteBuilder: knitr
 NeedsCompilation: yes
 Author: Tyler Grimes [aut, cre],
   Somnath Datta [aut]
 Maintainer: Tyler Grimes <tylerlukegrimes@gmail.com>
+Config/roxygen2/version: 8.1.1
