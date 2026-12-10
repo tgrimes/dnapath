@@ -25,20 +25,20 @@
 #' \code{\link{run_pcor}}, and \code{\link{run_silencer}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on two pathways from the p53 pathway list,
+#' # To create a short example, we subset on two pathways from the psoriasis pathway list,
 #' # and will only run 5 permutations for significance testing.
-#' pathway_list <- p53_pathways[c(8, 13)]
+#' pathway_list <- psoriasis_pathways[c(2, 3)]
 #' n_perm <- 5
 #' 
 #' # Use this method to perform differential network analysis.
 #' # The parameters in run_aracne() can be adjusted using the ... argument.
 #' # For example, the 'estimator' parameter can be specified as shown here.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_aracne,
 #'                    estimator = "spearman")
@@ -50,15 +50,12 @@
 #' \donttest{
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 run_aracne <- function(x, weights = NULL, estimator = "spearman", disc = "none", 
@@ -124,20 +121,20 @@ run_aracne <- function(x, weights = NULL, estimator = "spearman", disc = "none",
 #' \code{\link{run_pcor}}, and \code{\link{run_silencer}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on one pathway from the p53 pathway list,
+#' # To create a short example, we subset on one pathway from the psoriasis pathway list,
 #' # and will only run 1 permutation for significance testing.
-#' pathway_list <- p53_pathways[13]
+#' pathway_list <- psoriasis_pathways[2]
 #' n_perm <- 1
 #' 
 #' # Use this method to perform differential network analysis.
 #' # The parameters in run_bc3net() can be adjusted using the ... argument.
 #' # For example, the 'estimator' and 'boot' parameter can be specified as shown here.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_bc3net,
 #'                    boot = 10,
@@ -152,15 +149,12 @@ run_aracne <- function(x, weights = NULL, estimator = "spearman", disc = "none",
 #' \donttest{
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 run_bc3net <- function(x, weights = NULL, boot = 100, estimator = "spearman", 
@@ -235,20 +229,20 @@ run_bc3net <- function(x, weights = NULL, boot = 100, estimator = "spearman",
 #' \code{\link{run_pcor}}, and \code{\link{run_silencer}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on one pathway from the p53 pathway list,
+#' # To create a short example, we subset on one pathway from the psoriasis pathway list,
 #' # and will only run 1 permutation for significance testing.
-#' pathway_list <- p53_pathways[13]
+#' pathway_list <- psoriasis_pathways[2]
 #' n_perm <- 1
 #' 
 #' # Use this method to perform differential network analysis.
 #' # The parameters in run_c3net() can be adjusted using the ... argument.
 #' # For example, the 'estimator' parameter can be specified as shown here.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_c3net,
 #'                    estimator = "pearson",
@@ -261,15 +255,12 @@ run_bc3net <- function(x, weights = NULL, boot = 100, estimator = "spearman",
 #' \donttest{
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 run_c3net <- function(x, weights = NULL, estimator = "spearman",  
@@ -334,20 +325,20 @@ run_c3net <- function(x, weights = NULL, estimator = "spearman",
 #' \code{\link{run_pcor}}, and \code{\link{run_silencer}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on two pathways from the p53 pathway list,
+#' # To create a short example, we subset on two pathways from the psoriasis pathway list,
 #' # and will only run 5 permutations for significance testing.
-#' pathway_list <- p53_pathways[c(8, 13)]
+#' pathway_list <- psoriasis_pathways[c(2, 3)]
 #' n_perm <- 5
 #' 
 #' # Use this method to perform differential network analysis.
 #' # The parameters in run_clr() can be adjusted using the ... argument.
 #' # For example, the 'estimator' paramter can be specified as shown here.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_clr,
 #'                    estimator = "spearman")
@@ -359,15 +350,12 @@ run_c3net <- function(x, weights = NULL, estimator = "spearman",
 #' \donttest{
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 run_clr <- function(x, weights = NULL, estimator = "spearman", ...) {
@@ -432,20 +420,20 @@ run_clr <- function(x, weights = NULL, estimator = "spearman", ...) {
 #' \code{\link{run_pcor}}, and \code{\link{run_silencer}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on two pathways from the p53 pathway list,
+#' # To create a short example, we subset on two pathways from the psoriasis pathway list,
 #' # and will only run 5 permutations for significance testing.
-#' pathway_list <- p53_pathways[c(8, 13)]
+#' pathway_list <- psoriasis_pathways[c(2, 3)]
 #' n_perm <- 5
 #' 
 #' # Use this method to perform differential network analysis.
 #' # The parameters in run_corr() can be adjusted using the ... argument.
 #' # For example, the 'method' parameter can be specified as shown here.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_corr,
 #'                    method = "spearman")
@@ -457,15 +445,12 @@ run_clr <- function(x, weights = NULL, estimator = "spearman", ...) {
 #' \donttest{
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 run_corr <- function(x, weights = NULL, threshold = NULL, 
@@ -576,20 +561,20 @@ weighted_rank <- function(x, weights) {
 #' @export
 #' @examples 
 #' if(requireNamespace("GENIE3", quietly = TRUE)) {
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on two pathways from the p53 pathway list,
+#' # To create a short example, we subset on two pathways from the psoriasis pathway list,
 #' # and will only run 5 permutations for significance testing.
-#' pathway_list <- p53_pathways[c(8, 13)]
+#' pathway_list <- psoriasis_pathways[c(2, 3)]
 #' n_perm <- 5
 #' 
 #' # Use this method to perform differential network analysis.
 #' # The parameters in run_genie3() can be adjusted using the ... argument.
 #' # For example, the 'nTrees' parameter can be specified as shown here.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_genie3,
 #'                    nTrees = 100)
@@ -604,15 +589,12 @@ weighted_rank <- function(x, weights) {
 #' if(requireNamespace("GENIE3", quietly = TRUE)) {
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 #' }
@@ -685,20 +667,20 @@ run_genie3 <- function(x, weights = NULL, nTrees = 200, ...) {
 #' \code{\link{run_pcor}}, and \code{\link{run_silencer}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on one pathway from the p53 pathway list,
+#' # To create a short example, we subset on one pathway from the psoriasis pathway list,
 #' # and will only run 1 permutation for significance testing.
-#' pathway_list <- p53_pathways[13]
+#' pathway_list <- psoriasis_pathways[2]
 #' n_perm <- 1
 #' 
 #' # Use this method to perform differential network analysis.
 #' # The parameters in run_glasso() can be adjusted using the ... argument.
 #' # For example, the 'criterion' parameter can be specified as shown here.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_glasso,
 #'                    criterion = "ric")
@@ -710,15 +692,12 @@ run_genie3 <- function(x, weights = NULL, nTrees = 200, ...) {
 #' \donttest{
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 run_glasso <- function(x, 
@@ -806,20 +785,20 @@ run_glasso <- function(x,
 #' \code{\link{run_pcor}}, and \code{\link{run_silencer}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on two pathways from the p53 pathway list,
+#' # To create a short example, we subset on two pathways from the psoriasis pathway list,
 #' # and will only run 3 permutations for significance testing.
-#' pathway_list <- p53_pathways[c(8, 13)]
+#' pathway_list <- psoriasis_pathways[c(2, 3)]
 #' n_perm <- 3
 #' 
 #' # Use this method to perform differential network analysis.
 #' # The parameters in run_mrnet() can be adjusted using the ... argument.
 #' # For example, the 'estimator' parameter can be specified as shown here.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_mrnet,
 #'                    estimator = "spearman")
@@ -831,15 +810,12 @@ run_glasso <- function(x,
 #' \donttest{
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 run_mrnet <- function(x, estimator = "spearman", weights = NULL, ...) {
@@ -909,18 +885,18 @@ run_mrnet <- function(x, estimator = "spearman", weights = NULL, ...) {
 #' \code{\link{run_glasso}}, \code{\link{run_mrnet}}, and \code{\link{run_silencer}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on two pathways from the p53 pathway list,
+#' # To create a short example, we subset on two pathways from the psoriasis pathway list,
 #' # and will only run 3 permutations for significance testing.
-#' pathway_list <- p53_pathways[c(8, 13)]
+#' pathway_list <- psoriasis_pathways[c(2, 3)]
 #' n_perm <- 3
 #' 
 #' # Use this method to perform differential network analysis.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_pcor)
 #' summary(results)
@@ -931,15 +907,12 @@ run_mrnet <- function(x, estimator = "spearman", weights = NULL, ...) {
 #' \donttest{
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 run_pcor <- function(x, weights = NULL, ranks = FALSE, verbose = FALSE, ...) {
@@ -1127,20 +1100,20 @@ get_sample_index <- function(weights, n, soft = c("threshold", "keep")) {
 #' \code{\link{run_pcor}}
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on two pathways from the p53 pathway list,
+#' # To create a short example, we subset on two pathways from the psoriasis pathway list,
 #' # and will only run 1 permutation for significance testing.
-#' pathway_list <- p53_pathways[13]
+#' pathway_list <- psoriasis_pathways[2]
 #' n_perm <- 1
 #' 
 #' # Use this method to perform differential network analysis.
 #' # The parameters in run_silencer() can be adjusted using the ... argument.
 #' # For example, the 'method' parameter can be specified as shown here.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_silencer,
 #'                    method = "spearman")
@@ -1152,15 +1125,12 @@ get_sample_index <- function(weights, n, soft = c("threshold", "keep")) {
 #' \donttest{
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 run_silencer <- function(x, weights = NULL, method = "spearman", 
@@ -1308,18 +1278,18 @@ run_silencer <- function(x, weights = NULL, method = "spearman",
 #' \code{\link{run_glasso}}, \code{\link{run_mrnet}}, and \code{\link{run_silencer}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' 
-#' # To create a short example, we subset on two pathways from the p53 pathway list,
+#' # To create a short example, we subset on two pathways from the psoriasis pathway list,
 #' # and will only run 3 permutations for significance testing.
-#' pathway_list <- p53_pathways[c(8, 13)]
+#' pathway_list <- psoriasis_pathways[c(2, 3)]
 #' n_perm <- 3
 #' 
 #' # Use this method to perform differential network analysis.
-#' results <- dnapath(x = meso$gene_expression,
+#' results <- dnapath(x = psoriasis$expression,
 #'                    pathway_list = pathway_list,
-#'                    group_labels = meso$groups,
+#'                    group_labels = psoriasis$groups,
 #'                    n_perm = n_perm,
 #'                    network_inference = run_pcor_fdr)
 #' summary(results)
@@ -1330,15 +1300,12 @@ run_silencer <- function(x, weights = NULL, method = "spearman",
 #' \donttest{
 #' # nw_list has length 2 and contains the inferred networks for the two groups.
 #' # The gene names are the Entrezgene IDs from the original expression dataset.
-#' # Renaming the genes in the dnapath results to rename those in the networks.
-#' # NOTE: The temporary directory, tempdir(), is used in this example. In practice,
-#' #       this argument can be removed or changed to an existing directory
-#' results <- rename_genes(results, to = "symbol", species = "human",
-#'                         dir_save = tempdir())
+#' # Rename the genes to gene symbols, using the table of symbols included with
+#' # the psoriasis data. This also renames the genes in the networks.
+#' results <- rename_genes(results, gene_mat = psoriasis$genes)
 #' nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 #' 
 #' # (Optional) Plot the network (based on igraph plotting).
-#' # First rename entrezgene IDs into gene symbols.
 #' if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 #' }
 run_pcor_fdr <- function(x, weights = NULL, ranks = TRUE, thrsh = 1.5, 

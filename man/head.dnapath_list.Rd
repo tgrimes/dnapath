@@ -20,10 +20,10 @@ Returns the first five rows of the summary table of the
 Return the first part of the dnapath results.
 }
 \examples{
-data(meso)
-data(p53_pathways)
+data(psoriasis)
+data(psoriasis_pathways)
 set.seed(0)
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-                   group_labels = meso$groups, n_perm = 10)
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups, n_perm = 10)
 head(results)
 }

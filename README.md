@@ -32,17 +32,28 @@ remotes::install_github("tgrimes/dnapath")
 ```r
 library(dnapath)
 
-data(meso)
-data(p53_pathways)
+# Example data: skin from people with psoriasis and from healthy controls,
+# and 12 immune pathways. The genes are identified by Entrez gene IDs.
+data(psoriasis)
+data(psoriasis_pathways)
 
-results <- dnapath(x = meso$gene_expression,
-                    pathway_list = p53_pathways,
-                    group_labels = meso$groups,
-                    n_perm = 100)
+results <- dnapath(x = psoriasis$expression,
+                   pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups,
+                   n_perm = 100, seed = 1)
 
 summary(results)
+
+# Show gene symbols when looking at the results.
+results <- rename_genes(results, gene_mat = psoriasis$genes)
 plot(results[[1]])
 ```
+
+Pathways for your own data can be obtained from MSigDB (Reactome, Hallmark,
+WikiPathways, Gene Ontology, and more) with `get_pathways()`, which uses the
+`msigdbr` package, or read from any GMT file with `read_gmt()`. Gene
+identifiers can be converted with `rename_genes(to = "symbol")`, which uses the
+`org.Hs.eg.db` package.
 
 By default, the permutation test for a pathway stops early once it is clear
 that the pathway is not significant (sequential Monte Carlo p-values; Besag
@@ -53,8 +64,13 @@ early stopping. Set `early_stop = FALSE` to run every permutation for every
 pathway; see the "Sequential stopping of the permutation test" section in
 `?dnapath` for details. Use `mc.cores` to analyze pathways in parallel.
 
-See `vignette("introduction_to_dnapath")` for a full walkthrough, and
-`vignette("package_data")` for details on the included example datasets.
+By default, each gene is standardized within each group before the analysis
+(`standardize = TRUE`), so that differences in a gene's average expression or
+variability between the groups do not distort the permutation test; the
+estimated networks are unchanged. See the "Standardization within groups"
+section in `?dnapath`.
+
+See `vignette("dnapath")` for a walkthrough of a complete analysis.
 
 ## Citation
 

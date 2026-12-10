@@ -27,12 +27,12 @@ which is smaller than \code{n_perm} if its permutation test was stopped early
 (see the \code{early_stop} argument in \code{\link{dnapath}}).
 }
 \examples{
-data(meso)
-data(p53_pathways)
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-                   group_labels = meso$groups, n_perm = 5)
+data(psoriasis)
+data(psoriasis_pathways)
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups, n_perm = 5)
 get_min_alpha(results) # 1 / (5 + 1) = 0.167
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-                   group_labels = meso$groups, n_perm = 10)
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups, n_perm = 10)
 get_min_alpha(results) # 1 / (10 + 1) = 0.091
 }

@@ -13,7 +13,7 @@
 #' @param pathway_list A single vector or list of vectors containing gene names 
 #' to indicate pathway membership. The vectors are used to subset the columns
 #' of the matrices in `x`. A pathway list can be obtained using 
-#' \code{\link{get_reactome_pathways}}. If NULL, then the entire expression 
+#' \code{\link{get_pathways}} or \code{\link{read_gmt}}. If NULL, then the entire expression 
 #' dataset is analyzed as a single network (this approach is not recommended 
 #' unless there are only a small number of genes).
 #' @param group_labels If `x` is a single matrix or data frame, `group_labels` must 
@@ -72,6 +72,13 @@
 #' (see `early_stop`). The edge-level summaries and plots are then unavailable 
 #' for the early-stopped pathways; their pathway-level and gene-level results
 #' are unaffected.
+#' @param standardize If TRUE (the default), each gene is standardized within
+#' each group before the networks are estimated and the permutation test is 
+#' run, so that differences in a gene's mean expression or variance between 
+#' the groups do not distort the test. Set to FALSE to use the data as they 
+#' are, as in versions of dnapath before 1.0 and in 
+#' \insertCite{grimes19;textual}{dnapath}. See the section on standardization
+#' below.
 #' @param ... Additional arguments are passed into the network inference function.
 #' @return A 'dnapath_list' or 'dnapath' object containing results for each 
 #' pathway in `pathway_list`. 
@@ -169,6 +176,59 @@
 #' The number of permutations that were performed for each pathway is stored
 #' in the results (`n_perm` within each pathway's results), along with an 
 #' indicator of whether the pathway was stopped early (`early_stop`).
+#' @section Standardization within groups:
+#' The question a differential network analysis asks is whether genes are 
+#' *connected* differently in the two groups: whether they rise and fall 
+#' together in a different way. It is not asking whether their average levels
+#' or their variability differ; that is what a differential expression 
+#' analysis asks. The permutation test, however, is sensitive to both. It 
+#' shuffles the group labels, so each shuffled "group" is a mix of samples 
+#' from the two real groups. If a gene's average expression differs between 
+#' the groups, mixing them makes the genes with such differences look 
+#' correlated with each other, even if the genes are not connected at all. 
+#' The shuffled networks then differ for a reason that has nothing to do with
+#' connectivity, and the test compares the real networks against the wrong 
+#' baseline.
+#' 
+#' Formally, permuting the labels tests the null hypothesis that the two 
+#' groups have the same joint distribution. The hypothesis of interest is 
+#' weaker: the two groups have the same correlation structure, but each gene
+#' may have a different mean and variance in each group. In simulations 
+#' where the two groups had the same network, a difference in mean expression
+#' made the test very conservative (pathways that are differentially 
+#' expressed lost almost all power to detect differential connectivity), and
+#' a difference in variance made it liberal (too many false positives).
+#' 
+#' With `standardize = TRUE`, each gene is centered and scaled within each 
+#' group (to mean 0 and standard deviation 1) before the analysis. The 
+#' permutation test then compares the groups' correlation structures. For 
+#' network inference methods that depend only on the correlations or ranks
+#' of the expression values within each group (such as \code{\link{run_pcor}},
+#' \code{\link{run_corr}}, and the methods based on Spearman correlation), 
+#' the estimated networks and the DC scores are unchanged; only the 
+#' permutation test is affected. The mean expression shown in the summaries 
+#' and plots is computed from the original data. 
+#' 
+#' The following assumptions and approximations apply:
+#' \itemize{
+#'   \item \strong{The test is approximate.} The permutation test of the 
+#'   original data is exact. After standardizing, the samples are only 
+#'   approximately interchangeable, since each group's means and standard 
+#'   deviations are estimated from that group. In simulations with 40 to 100
+#'   samples, the false positive rate stayed close to the nominal level; with
+#'   very small groups the approximation may be poorer.
+#'   \item \strong{Group probabilities.} If `group_labels` gives the 
+#'   probability that each sample belongs to each group, the groups cannot 
+#'   be standardized separately. Instead, each gene is centered using a model
+#'   for its mean: the expected expression of a sample is 
+#'   \eqn{w \mu_1 + (1 - w) \mu_2}, where \eqn{w} is its probability of 
+#'   belonging to group 1 and \eqn{\mu_1} and \eqn{\mu_2} are estimated by 
+#'   least squares. The genes are not scaled, because scaling based on the 
+#'   group probabilities made the test liberal in simulations. With group 
+#'   probabilities, differences in variance between the groups therefore make
+#'   the test conservative, and a difference in mean expression still reduces
+#'   power when many samples have uncertain group membership.
+#' }
 #' @references 
 #' \insertRef{grimes19}{dnapath}
 #' 
@@ -179,11 +239,11 @@
 #' \code{\link{plot.dnapath}}, \code{\link{rename_genes}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' results
 #' summary(results) # Summary over all pathways in the pathway list.
 #' # Remove results for pathways with p-values above 0.2.
@@ -197,15 +257,16 @@
 #' 
 #' # Use ... to adjust arguments in the network inference function.
 #' # For example, using run_corr() with method = "spearman":
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10,
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10,
 #'                    network_inference = run_corr,
 #'                    method = "spearman")
 #' results
 dnapath <- function(x, pathway_list, group_labels = NULL,
                 network_inference = run_pcor, n_perm = 100, lp = 2, 
                 seed = NULL, verbose = FALSE, mc.cores = 1, 
-                early_stop = TRUE, n_exceed = 10, keep_edges = "all", ...) {
+                early_stop = TRUE, n_exceed = 10, keep_edges = "all", 
+                standardize = TRUE, ...) {
   
   #################################################################
   # Process the input. 
@@ -525,6 +586,9 @@ dnapath <- function(x, pathway_list, group_labels = NULL,
      !(keep_edges %in% c("all", "completed"))) {
     stop('`keep_edges` must be either "all" or "completed".')
   }
+  if(!is.logical(standardize) || length(standardize) != 1 || is.na(standardize)) {
+    stop("`standardize` must be either TRUE or FALSE.")
+  }
   if(early_stop && ncol(permutations) > 1) {
     # The sequential stopping rule requires the permutations to be visited in
     # a random order. This is already true if they were randomly sampled, but
@@ -550,7 +614,8 @@ dnapath <- function(x, pathway_list, group_labels = NULL,
   # Subset the expression data onto those genes contained in pathways.
   genes <- unique(unlist(pathway_list))
   n_total_genes <- ncol(x)
-  x <- x[, colnames(x) %in% genes, drop = FALSE]
+  data_genes <- colnames(x)
+  x <- x[, data_genes %in% genes, drop = FALSE]
   gene_names <- colnames(x)
   
   n_in_one_group <- sum(genes_in_one_group %in% gene_names)
@@ -563,7 +628,16 @@ dnapath <- function(x, pathway_list, group_labels = NULL,
   }
   
   if(length(gene_names) == 0) 
-    stop("None of the genes in `x` are in any pathway in `pathway_list`.")
+    stop("None of the genes in `x` are in any pathway in `pathway_list`. Check ",
+         "that the column names of `x` and the genes in `pathway_list` use the ",
+         "same type of gene identifier (for example, both Entrez gene IDs or ",
+         "both gene symbols). get_pathways() can return either type using its ",
+         "`id_type` argument, and rename_genes() can convert a pathway list. ",
+         "For example, the column names of `x` start with: ", 
+         paste(head(data_genes, 3), collapse = ", "), "; and the genes ",
+         "in `pathway_list` start with: ", 
+         paste(head(unlist(pathway_list, use.names = FALSE), 3), 
+               collapse = ", "), ".")
   
   # Locate the columns of `x` for the genes in each pathway. All pathways are
   # matched against the gene names in a single pass, rather than searching 
@@ -576,6 +650,13 @@ dnapath <- function(x, pathway_list, group_labels = NULL,
   pathway_index <- lapply(unname(pathway_index), function(index) {
     sort(index[!is.na(index)])
   })
+  
+  # The data used to estimate the networks and run the permutation test. By
+  # default, each gene is standardized within each group, so that differences
+  # in mean expression or variance between the groups do not affect the test
+  # (see the section on standardization in ?dnapath). The original data are
+  # kept for summarizing the results (for example, the mean expression).
+  x_analysis <- if(standardize) standardize_groups(x, group_prob) else x
   
   # The pathways are analyzed in order of decreasing size. The time needed for
   # a pathway grows quickly with its size, and the parallel workers are 
@@ -619,7 +700,7 @@ dnapath <- function(x, pathway_list, group_labels = NULL,
     environment(set_lib_paths) <- baseenv()
     parallel::clusterCall(cl, set_lib_paths, lib_paths)
     tasks <- lapply(task_order, function(j) {
-      list(x = x[, pathway_index[[j]], drop = FALSE],
+      list(x = x_analysis[, pathway_index[[j]], drop = FALSE],
            pathway = pathway_list[[j]],
            pathway_genes = pathway_index[[j]],
            label = pathway_labels[j],
@@ -639,7 +720,7 @@ dnapath <- function(x, pathway_list, group_labels = NULL,
         set.seed(seed + j)
       }
       tryCatch(
-        dna_pathway(x, pathway_list[[j]], group_prob, network_inference, 
+        dna_pathway(x_analysis, pathway_list[[j]], group_prob, network_inference, 
                     permutations, lp = lp, verbose = verbose, 
                     early_stop = early_stop, n_exceed = n_exceed, 
                     keep_edges = keep_edges, 
@@ -745,6 +826,7 @@ dnapath <- function(x, pathway_list, group_labels = NULL,
            early_stop = early_stop,
            n_exceed = n_exceed,
            keep_edges = keep_edges,
+           standardize = standardize,
            lp = lp[i],
            seed = seed,
            x = x,
@@ -842,8 +924,11 @@ dna_pathway <- function(x, pathway, group_prob, network_inference, permutations,
   if(subset_x) {
     x <- x[, pathway_genes, drop = FALSE]
   }
-  # Store the number of genes in the pathway.
-  # Note, this may not equal length(pathway_genes).
+  # Store the number of genes in the pathway. Note: this is the size of the
+  # pathway, which may be larger than the number of genes analyzed
+  # (length(pathway_genes)) if some of its genes are not in the data. The
+  # summary table reports the number analyzed as `n_genes` and this value as
+  # `pathway_size`.
   n_genes <- length(pathway)
   
   n_perm <- ncol(permutations)
@@ -1149,6 +1234,68 @@ all_permutations <- function(n) {
   return(do.call(cbind, perms))
 }
 
+#' Standardize the genes within each group
+#' 
+#' This is an internal function used by \code{\link{dnapath}} when 
+#' `standardize = TRUE`. See the section on standardization in 
+#' \code{\link{dnapath}} for the reasons and for the evidence behind each 
+#' choice.
+#' 
+#' If every sample belongs to one group (all group probabilities are 0 or 1),
+#' each gene is centered and scaled within each group to have mean 0 and 
+#' standard deviation 1. A gene that is constant within a group is set to 0 
+#' in that group.
+#' 
+#' If the group labels are probabilities, each gene is centered using a 
+#' model for its mean: the expected value of sample i is 
+#' \eqn{w_i \mu_1 + (1 - w_i) \mu_2}, where \eqn{w_i} is the probability that
+#' the sample belongs to group 1. The group means \eqn{\mu_1} and \eqn{\mu_2}
+#' are estimated by least squares (regressing the gene on \eqn{w} and 
+#' \eqn{1 - w}), and the residuals are used. The genes are not scaled.
+#' 
+#' @param x A matrix of gene expression data (samples by genes).
+#' @param group_prob A two-column matrix of group probabilities.
+#' @return The standardized matrix, with the same dimensions and names.
+#' @keywords internal
+standardize_groups <- function(x, group_prob) {
+  w <- group_prob[, 1]
+  
+  if(all(w == 0 | w == 1)) {
+    for(k in c(1, 0)) {
+      rows <- which(w == k)
+      if(length(rows) == 0) next
+      xk <- x[rows, , drop = FALSE]
+      center <- colMeans(xk)
+      xk <- sweep(xk, 2, center, "-")
+      scale <- if(length(rows) > 1) {
+        sqrt(colSums(xk^2) / (length(rows) - 1))
+      } else {
+        rep(0, ncol(x))
+      }
+      # Genes with no variation in this group (within rounding error) are set
+      # to zero rather than scaled.
+      is_constant <- !(apply(x[rows, , drop = FALSE], 2, function(v) 
+        diff(range(v))) > 1e-8)
+      scale[is_constant] <- 1
+      xk <- sweep(xk, 2, scale, "/")
+      xk[, is_constant] <- 0
+      x[rows, ] <- xk
+    }
+    return(x)
+  }
+  
+  # Group probabilities: model-based centering.
+  W <- cbind(w, 1 - w)
+  WtW <- crossprod(W)
+  if(abs(det(WtW)) < 1e-10) {
+    # The probabilities are the same for every sample, so the two group 
+    # means cannot be separated; center each gene by its overall mean.
+    return(sweep(x, 2, colMeans(x), "-"))
+  }
+  fitted <- W %*% solve(WtW, crossprod(W, x))
+  x - fitted
+}
+
 #' Differential network analysis on a single pathway for a cluster worker
 #' 
 #' This is an internal function used by \code{\link{dnapath}} when running
@@ -1211,6 +1358,15 @@ print.dnapath <- function(x, ...) {
   
   pathway <- drop(x$pathway$name)
   p <- length(x$pathway$genes)
+  # Describe the genes analyzed, and the size of the pathway if it is larger
+  # (some of its genes may not be in the expression data).
+  size <- x$pathway$n_genes
+  genes_text <- if(!is.null(size) && size > p) {
+    paste0("containing ", p, " genes (of the ", size, 
+           " genes in the pathway, ", size - p, " are not in the data).\n")
+  } else {
+    paste0("containing ", p, " genes.\n")
+  }
   n_pathways <- x$param$n_pathways
   groups <- x$param$groups
   
@@ -1220,11 +1376,11 @@ print.dnapath <- function(x, ...) {
   if(is.null(pathway)) {
     message <- paste0(message, "Results for an unnamed ", "pathway", 
                       " (out of ", n_pathways, " pathways analyzed) ",
-                      "containing ", p, " genes.\n")
+                      genes_text)
   } else {
     message <- paste0(message, 'Results for the pathway "', pathway, 
                       '" (out of ', n_pathways, " pathways analyzed) ",
-                      "containing ", p, " genes.\n")
+                      genes_text)
   }
   
   # Add pathway p-value to the message. 
@@ -1269,11 +1425,11 @@ print.dnapath <- function(x, ...) {
 #' \code{\link{summarize_pathways}}, \code{\link{summarize_genes}}
 #' @export
 #' @examples 
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' summary(results) # Summary across all pathways in the analysis.
 summary.dnapath_list <- function(object, by_gene = FALSE, 
                              alpha_pathway = 1, alpha_gene = 0.1, 
@@ -1326,11 +1482,11 @@ summary.dnapath_list <- function(object, by_gene = FALSE,
 #' \code{\link{summarize_genes}}, \code{\link{summarize_edges}}
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' summary(results[[1]]) # Summary of the first pathway in the results.
 summary.dnapath <- function(object, by_gene = TRUE, alpha = 1, 
                             monotonized = FALSE, ...) {
@@ -1374,38 +1530,34 @@ summary.dnapath <- function(object, by_gene = TRUE, alpha = 1,
 #' @return A subset of the differential network analysis results.
 #' @export
 #' @examples
-#' data(meso)
-#' # Obtain a pathway list for this short example:
-#' pathway_list <- get_reactome_pathways("human", overlap_limit = NULL,
-#'                                       min_size = 13, max_size = 19)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' # Run the differential network analysis.
-#' results <- dnapath(x = meso$gene_expression, pathway_list = pathway_list,
-#'                    group_labels = meso$groups, n_perm = 5, seed = 0)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10, seed = 0)
 #' summary(results) # Summary over all pathways in the pathway list.
 #' 
-#' # Subset on pathways that contain "cell cycle" in its name.
-#' cell_cycle_pathways <- subset(results, pathways = "cell cycle")
-#' summary(cell_cycle_pathways)
-#' # Subset on pathways that contain the gene 1026 (Entrezgene ID).
-#' pathways_with_1026 <- subset(results, genes = "1026")
-#' summary(pathways_with_1026)
+#' # Subset on pathways that contain "interleukin" in their name.
+#' interleukin_pathways <- subset(results, pathways = "interleukin")
+#' summary(interleukin_pathways)
+#' # Subset on pathways that contain the gene STAT3 (Entrez gene ID 6774).
+#' pathways_with_stat3 <- subset(results, genes = "6774")
+#' summary(pathways_with_stat3)
 #' 
 #' # Multiple pathways and/or genes can also be specified. 
-#' # Specifying both acts as an "OR" operation. For example, the following subset 
-#' # will contain pathways containing the words "acetylation" or "methylation" 
-#' # OR pathways that contain the genes "1108" or "11200". 
+#' # Specifying both acts as an "OR" operation. For example, the following 
+#' # subset contains the pathways with "interferon" or "TNF" in their names 
+#' # OR the pathways that contain the gene STAT3.
 #' results_OR <- subset(results, 
-#'                      pathways = c("acetylation", "methylation"),
-#'                      genes = c("1108", "11200"))
+#'                      pathways = c("interferon", "TNF"),
+#'                      genes = "6774")
 #' summary(results_OR)
 #' # To subset on pathways that have both a specific pathway name AND
 #' # certain genes, call the subset function twice: once specifying the
 #' # `pathways` argument, then pass those results back into subset() with the
 #' # `genes` argument specified. For example:
-#' results_AND <- subset(results, 
-#'                       pathways = c("acetylation", "methylation"))
-#' results_AND <- subset(results_AND,
-#'                       genes = c("1108", "11200"))
+#' results_AND <- subset(results, pathways = "interleukin")
+#' results_AND <- subset(results_AND, genes = "6774")
 #' summary(results_AND)
 subset.dnapath_list <- function(x, pathways = NULL, genes = NULL, ...) {
   # Pathways to keep or remove. These are used so that both pathways and genes
@@ -1493,11 +1645,11 @@ subset.dnapath_list <- function(x, pathways = NULL, genes = NULL, ...) {
 #' @return The differential network analysis results ordered by DC pathway score.
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' # Filter out pathways that have p-values above 0.2.
 #' results_sig <- filter_pathways(results, 0.2) 
 #' sort(results_sig, by = "dc_score") # Sort by the pathway DC score.
@@ -1632,11 +1784,11 @@ sort.dnapath_list <- function(x, decreasing = NULL, by = "dc_score", ...) {
 #' individual pathway results, so the original object is returned unmodified.
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways[[1]],
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways[[1]],
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' results[1]
 `[.dnapath` <- function(x, i, ...) {
   return(x)
@@ -1651,11 +1803,11 @@ sort.dnapath_list <- function(x, decreasing = NULL, by = "dc_score", ...) {
 #' @return A 'dnapath' object containing a single pathway result.
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' results[[1]]
 `[[.dnapath_list` <- function(x, i, ...) {
   if(length(i) != 1) {
@@ -1676,11 +1828,11 @@ sort.dnapath_list <- function(x, decreasing = NULL, by = "dc_score", ...) {
 #' individual pathway results, so the original object is returned unmodified.
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways[[1]],
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways[[1]],
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' results[[1]]
 `[[.dnapath` <- function(x, i, ...) {
   return(x)
@@ -1751,11 +1903,11 @@ sort.dnapath_list <- function(x, decreasing = NULL, by = "dc_score", ...) {
 #' @return A 'dnapath_list' object containing the pathways in 'x' in reverse order.
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' # Filter out pathways that have p-values above 0.2.
 #' results <- filter_pathways(results, 0.2) 
 #' results <- sort(results, by = "dc_score") # Sort by the pathway DC score.
@@ -1775,11 +1927,11 @@ rev.dnapath_list <- function(x, ...) {
 #' @return The pathway names.
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' names(results)
 names.dnapath_list <- function(x) {
   pathway_names <- unname(sapply(x$pathway, function(path) path$name))
@@ -1793,11 +1945,11 @@ names.dnapath_list <- function(x) {
 #' @return The pathway's name.
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' names(results[[1]])
 names.dnapath <- function(x) {
   pathway <- unname(x$pathway$name)
@@ -1814,11 +1966,11 @@ names.dnapath <- function(x) {
 #' @return The number of pathways.
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' length(results)
 length.dnapath_list <- function(x) {
   return(length(x$pathway))
@@ -1837,11 +1989,11 @@ length.dnapath_list <- function(x) {
 #' 'dnapath_list' object.
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' head(results)
 head.dnapath_list <- function(x, ...) {
   tab <- summary(x, ...)
@@ -1861,11 +2013,11 @@ head.dnapath_list <- function(x, ...) {
 #' 'dnapath_list' object.
 #' @export
 #' @examples
-#' data(meso)
-#' data(p53_pathways)
+#' data(psoriasis)
+#' data(psoriasis_pathways)
 #' set.seed(0)
-#' results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-#'                    group_labels = meso$groups, n_perm = 10)
+#' results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+#'                    group_labels = psoriasis$groups, n_perm = 10)
 #' tail(results)
 tail.dnapath_list <- function(x, ...) {
   tab <- summary(x, ...)

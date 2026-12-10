@@ -28,11 +28,11 @@ the pathway.
 Summarize differential connections for a pathway
 }
 \examples{
-data(meso)
-data(p53_pathways)
+data(psoriasis)
+data(psoriasis_pathways)
 set.seed(0)
-results <- dnapath(x = meso$gene_expression, pathway_list = p53_pathways,
-                   group_labels = meso$groups, n_perm = 10)
+results <- dnapath(x = psoriasis$expression, pathway_list = psoriasis_pathways,
+                   group_labels = psoriasis$groups, n_perm = 10)
 summarize_edges(results[[1]])
 }
 \seealso{
