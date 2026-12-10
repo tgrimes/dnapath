@@ -26,7 +26,7 @@ Uses the implementation from the \code{GENIE3} package.
 Can be used for the \code{network_inference} argument in \code{\link{dnapath}}.
 }
 \examples{
-if(!requireNamespace("GENIE3", quietly = TRUE)) {
+if(requireNamespace("GENIE3", quietly = TRUE)) {
 data(meso)
 data(p53_pathways)
 
@@ -49,6 +49,10 @@ summary(results)
 # The group-specific association matrices can be extracted using get_networks().
 nw_list <- get_networks(results[[1]]) # Get networks for pathway 1.
 
+}
+
+\donttest{
+if(requireNamespace("GENIE3", quietly = TRUE)) {
 # nw_list has length 2 and contains the inferred networks for the two groups.
 # The gene names are the Entrezgene IDs from the original expression dataset.
 # Renaming the genes in the dnapath results to rename those in the networks.
@@ -60,7 +64,8 @@ nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 
 # (Optional) Plot the network (based on igraph plotting).
 # First rename entrezgene IDs into gene symbols.
-plot_network(nw_list[[1]])
+if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
+}
 }
 }
 \references{

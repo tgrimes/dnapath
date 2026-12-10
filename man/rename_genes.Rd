@@ -24,7 +24,7 @@ specified when \code{to} is used.}
 \item{species}{(Optional) Must be specified when setting \code{to = "symbol"}. This
 argument is passed into \code{\link{entrez_to_symbol}}.}
 
-\item{...}{Additional arugments are passed into \code{\link{entrez_to_symbol}}
+\item{...}{Additional arguments are passed into \code{\link{entrez_to_symbol}}
 in the case that \code{to} and \code{species} are specified. This may be useful to
 specify the \code{dir_save} argument to save the mapping obtained from
 biomaRt for offline use.}

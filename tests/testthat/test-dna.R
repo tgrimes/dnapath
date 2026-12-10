@@ -1,4 +1,6 @@
 test_that("dnapath method works on list input", {
+  # Some genes are deleted from one dataset below, which gives a warning.
+  dnapath <- function(...) suppressWarnings(dnapath::dnapath(...))
   n <- c(10, 15)
   p <- 100
   expr_pair <- list(x1 = matrix(rnorm(p * n[1], 10), nrow = n[1], ncol = p),
@@ -26,10 +28,10 @@ test_that("dnapath method works on list input", {
   # Check that methods work on 'dnapath' object
   results <- dnapath(expr_pair, pathway_list, groups,
                  network_inference, n_perm, lp)
-  expect_is(results, "dnapath")
-  expect_is(summary(results), "tbl")
-  expect_is(summarize_genes(results), "tbl")
-  expect_is(summarize_pathways(results), "tbl")
+  expect_s3_class(results, "dnapath")
+  expect_s3_class(summary(results), "tbl")
+  expect_s3_class(summarize_genes(results), "tbl")
+  expect_s3_class(summarize_pathways(results), "tbl")
   # expect_invisible(plot(results))
   
   # Check that methods work on 'dnapath_list' object
@@ -41,15 +43,16 @@ test_that("dnapath method works on list input", {
   results <- dnapath(expr_pair, pathway_list, groups,
                  network_inference, n_perm, lp)
   expect_true(unname(dnapath:::get_mean_expr_mat(results[[1]])[1, 4]) == 0)
-  expect_is(results, "dnapath_list")
-  expect_is(summary(results), "tbl")
-  expect_is(summarize_genes(results), "tbl")
-  expect_is(summarize_pathways(results), "tbl")
+  expect_s3_class(results, "dnapath_list")
+  expect_s3_class(summary(results), "tbl")
+  expect_s3_class(summarize_genes(results), "tbl")
+  expect_s3_class(summarize_pathways(results), "tbl")
   # expect_invisible(plot(results[[1]]))
   
   # Note the ordering of results[[1]]$genes is affect by the missing
   # columns in each dataset.
-  expect_equal(dplyr::arrange(summarize_genes(results), as.numeric(gene))$n_pathways, 
+  tab <- summarize_genes(results)
+  expect_equal(tab$n_pathways[order(as.numeric(tab$gene))], 
                c(1, 1, 1, 1, 2, 2, 2, 3, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2, 1))
   
   # Check that gene names are unchanged after subsetting.
@@ -69,12 +72,12 @@ test_that("dnapath method works on list input", {
                        "c" = c(2, 3, 4, 6:20))
   results <- dnapath(expr_pair, pathway_list, groups,
                  network_inference, n_perm, lp)
-  expect_is(results, "dnapath_list")
+  expect_s3_class(results, "dnapath_list")
   expect_equal(names(results), names(pathway_list))
   
-  expect_is(summary(results), "tbl")
-  expect_is(summarize_genes(results), "tbl")
-  expect_is(summarize_pathways(results), "tbl")
+  expect_s3_class(summary(results), "tbl")
+  expect_s3_class(summarize_genes(results), "tbl")
+  expect_s3_class(summarize_pathways(results), "tbl")
   # expect_invisible(plot(results[[1]]))
   
   # Check that gene names are unchanged after subsetting.
@@ -115,10 +118,10 @@ test_that("dnapath method works on data.frame input", {
   # Check that methods work on 'dnapath' object
   results <- dnapath(expr_pair, pathway_list, groups,
                  network_inference, n_perm, lp)
-  expect_is(results, "dnapath")
-  expect_is(summary(results), "tbl")
-  expect_is(summarize_genes(results), "tbl")
-  expect_is(summarize_pathways(results), "tbl")
+  expect_s3_class(results, "dnapath")
+  expect_s3_class(summary(results), "tbl")
+  expect_s3_class(summarize_genes(results), "tbl")
+  expect_s3_class(summarize_pathways(results), "tbl")
   # expect_invisible(plot(results))
   
   # Check that methods work on 'dnapath_list' object.
@@ -131,10 +134,10 @@ test_that("dnapath method works on data.frame input", {
                      network_inference, n_perm, lp)
   expect_true(all(unname(dnapath:::get_mean_expr_mat(results[[1]])[1, c(1, 5)]) == c(0, 0)))
   expect_true(unname(dnapath:::get_mean_expr_mat(results[[1]])[2, c(5)]) == 0)
-  expect_is(results, "dnapath_list")
-  expect_is(summary(results), "tbl")
-  expect_is(summarize_genes(results), "tbl")
-  expect_is(summarize_pathways(results), "tbl")
+  expect_s3_class(results, "dnapath_list")
+  expect_s3_class(summary(results), "tbl")
+  expect_s3_class(summarize_genes(results), "tbl")
+  expect_s3_class(summarize_pathways(results), "tbl")
   
   # Check that gene names are unchanged after subsetting.
   genes_before_subset <- results$param$gene_names[results$pathway[[1]]$genes]
@@ -153,12 +156,12 @@ test_that("dnapath method works on data.frame input", {
                        "c" = c(2, 3, 4, 6:20))
   results <- dnapath(expr_pair, pathway_list, groups,
                  network_inference, n_perm, lp)
-  expect_is(results, "dnapath_list")
+  expect_s3_class(results, "dnapath_list")
   expect_equal(names(results), names(pathway_list))
   
-  expect_is(summary(results), "tbl")
-  expect_is(summarize_genes(results), "tbl")
-  expect_is(summarize_pathways(results), "tbl")
+  expect_s3_class(summary(results), "tbl")
+  expect_s3_class(summarize_genes(results), "tbl")
+  expect_s3_class(summarize_pathways(results), "tbl")
   # expect_invisible(plot(results[[1]]))
   
   # Check that gene names are unchanged after subsetting.
@@ -200,10 +203,10 @@ test_that("dnapath method works on data.frame input and probabilistic group labe
   # Check that methods work on 'dnapath' object
   results <- dnapath(expr_pair, pathway_list, group_prob,
                      network_inference, n_perm, lp)
-  expect_is(results, "dnapath")
-  expect_is(summary(results), "tbl")
-  expect_is(summarize_genes(results), "tbl")
-  expect_is(summarize_pathways(results), "tbl")
+  expect_s3_class(results, "dnapath")
+  expect_s3_class(summary(results), "tbl")
+  expect_s3_class(summarize_genes(results), "tbl")
+  expect_s3_class(summarize_pathways(results), "tbl")
   # expect_invisible(plot(results))
   
   # Check that methods work on 'dnapath_list' object.
@@ -217,10 +220,10 @@ test_that("dnapath method works on data.frame input and probabilistic group labe
   expect_true(unname(dnapath:::get_mean_expr_mat(results[[1]])[1, 1]) < 5)
   expect_true(unname(dnapath:::get_mean_expr_mat(results[[1]])[1, 5]) == 0)
   expect_true(unname(dnapath:::get_mean_expr_mat(results[[1]])[2, 5]) == 0)
-  expect_is(results, "dnapath_list")
-  expect_is(summary(results), "tbl")
-  expect_is(summarize_genes(results), "tbl")
-  expect_is(summarize_pathways(results), "tbl")
+  expect_s3_class(results, "dnapath_list")
+  expect_s3_class(summary(results), "tbl")
+  expect_s3_class(summarize_genes(results), "tbl")
+  expect_s3_class(summarize_pathways(results), "tbl")
   
   # Check that gene names are unchanged after subsetting.
   genes_before_subset <- results$param$gene_names[results$pathway[[1]]$genes]
@@ -239,12 +242,12 @@ test_that("dnapath method works on data.frame input and probabilistic group labe
                        "c" = c(2, 3, 4, 6:20))
   results <- dnapath(expr_pair, pathway_list, group_prob,
                      network_inference, n_perm, lp)
-  expect_is(results, "dnapath_list")
+  expect_s3_class(results, "dnapath_list")
   expect_equal(names(results), names(pathway_list))
   
-  expect_is(summary(results), "tbl")
-  expect_is(summarize_genes(results), "tbl")
-  expect_is(summarize_pathways(results), "tbl")
+  expect_s3_class(summary(results), "tbl")
+  expect_s3_class(summarize_genes(results), "tbl")
+  expect_s3_class(summarize_pathways(results), "tbl")
   # expect_invisible(plot(results[[1]]))
   
   # Check that gene names are unchanged after subsetting.
@@ -285,10 +288,10 @@ test_that("dnapath method works when lp is a vector", {
   # Check that methods work on 'dnapath' object
   results <- dnapath(expr_pair, pathway_list, groups,
                  network_inference, n_perm, lp)
-  expect_is(results[[1]], "dnapath")
-  expect_is(summary(results[[2]]), "tbl")
-  expect_is(summarize_genes(results[[3]]), "tbl")
-  expect_is(summarize_pathways(results[[4]]), "tbl")
+  expect_s3_class(results[[1]], "dnapath")
+  expect_s3_class(summary(results[[2]]), "tbl")
+  expect_s3_class(summarize_genes(results[[3]]), "tbl")
+  expect_s3_class(summarize_pathways(results[[4]]), "tbl")
   
   # Check that methods work on 'dnapath_list' object
   # Now use a named pathway_list.
@@ -297,16 +300,16 @@ test_that("dnapath method works when lp is a vector", {
                        "c" = c(2, 3, 4, 6:20, 1001))
   results <- dnapath(expr_pair, pathway_list, groups,
                  network_inference, n_perm, lp)
-  expect_is(results[[2]], "dnapath_list")
+  expect_s3_class(results[[2]], "dnapath_list")
   expect_equal(names(results[[1]]), names(pathway_list))
   
   # Note the ordering of results[[1]][[1]]$genes is affect by the missing
   # columns in each dataset.
   expect_equal(max(summarize_genes(results[[1]])$n_pathways), 3)
   
-  expect_is(summary(results[[4]]), "tbl")
-  expect_is(summarize_genes(results[[3]]), "tbl")
-  expect_is(summarize_pathways(results[[2]]), "tbl")
+  expect_s3_class(summary(results[[4]]), "tbl")
+  expect_s3_class(summarize_genes(results[[3]]), "tbl")
+  expect_s3_class(summarize_pathways(results[[2]]), "tbl")
   # expect_invisible(plot(results[[1]][[1]]))
 })
 
@@ -383,6 +386,6 @@ test_that("rename_genes function works", {
   gene_mat <- data.frame(genes = c(0, 1, 2, 3, 4, 5), 
                          new_name = c("NA", "A", "B", "C", "D", "E"))
   results2 <- rename_genes(results[[2]], gene_mat)
-  expect_is(results2, "dnapath")
+  expect_s3_class(results2, "dnapath")
   expect_equal(get_genes(results2), rev(c("A", "E", "8")))
 })

@@ -1,7 +1,3 @@
-#' @importFrom utils globalVariables
-utils::globalVariables(c("entrezgene_id", 
-                         "symbol"))
-
 #' Obtain Reactome pathways
 #' 
 #' Connects to `reactome.db` \insertCite{reactome}{dnapath}  
@@ -72,7 +68,7 @@ get_reactome_pathways <- function(species, overlap_limit = 0.9, min_size = 10,
   if(length(index) == 0) {
     available_species <- unique(pathway_for_species)
     if(tolower(species) %in% tolower(available_species)) {
-      message("Warning: Unknown problem occured when accessing `reactome.db`. Please check ",
+      message("Warning: Unknown problem occurred when accessing `reactome.db`. Please check ",
               "that the packages `AnnotationDbi` and `reactome.db` are up-to-date. ", 
               "Returning the p53_pathway list by default.\n")
       return(dnapath::p53_pathways)
@@ -91,9 +87,10 @@ get_reactome_pathways <- function(species, overlap_limit = 0.9, min_size = 10,
   id_to_entrez <- reactome.db::reactomePATHID2EXTID
   
   # Subset on reactome IDs obtained in first step.
-  # id_to_entrez <- id_to_entrez[sapply(reactome_to_id, dplyr::first)]
   
-  index <- which(AnnotationDbi::keys(id_to_entrez) %in% sapply(reactome_to_id, dplyr::first))
+  first_ids <- unlist(lapply(reactome_to_id, function(ids) ids[1]), 
+                      use.names = FALSE)
+  index <- which(AnnotationDbi::keys(id_to_entrez) %in% first_ids)
   id_to_entrez <- id_to_entrez[index]
   id_to_entrez <- as.list(id_to_entrez)
   
@@ -112,9 +109,9 @@ get_reactome_pathways <- function(species, overlap_limit = 0.9, min_size = 10,
   
   # Finally, map reactome NAME to entrez ID
   pathway_list <- id_to_entrez
-  names(pathway_list) <- sapply(names(id_to_entrez), function(x) {
-    dplyr::first(id_to_reactome[[which(names(id_to_reactome) == x)[1]]])
-  })
+  # (All of the IDs are looked up in a single pass using match().)
+  index <- match(names(id_to_entrez), names(id_to_reactome))
+  names(pathway_list) <- sapply(id_to_reactome[index], function(x) x[1])
   names(pathway_list) <- gsub("^[ A-Za-z]*: ", "", names(pathway_list))
   
   if(!is.null(overlap_limit)) {
@@ -147,20 +144,39 @@ combine_overlapping_pathways <- function(pathway_list, overlap_limit = 0.9) {
     return(pathway_list)
   }
   
-  # Determine which pathways are similar.
   n <- length(pathway_list)
+  if(n < 2) {
+    return(pathway_list)
+  }
+  
+  # Determine which pathways are similar. Two pathways are similar if the 
+  # number of genes they share, divided by the number of genes in either of 
+  # them (the Jaccard index), is above the overlap limit. 
+  # 
+  # To count shared genes without comparing every pair of pathways directly,
+  # an index is created that lists, for each gene, the pathways containing it.
+  # The pathways that share a gene with pathway i are then found by looking up
+  # each of its genes, and tabulating how often each pathway comes up gives
+  # the size of the intersection with every other pathway at once.
+  genes_by_pathway <- lapply(pathway_list, unique)
+  sizes <- lengths(genes_by_pathway)
+  gene_ids <- match(unlist(genes_by_pathway, use.names = FALSE),
+                    unique(unlist(genes_by_pathway, use.names = FALSE)))
+  pathway_ids <- rep(seq_len(n), sizes)
+  genes_by_pathway <- unname(split(gene_ids, factor(pathway_ids, levels = seq_len(n))))
+  pathways_by_gene <- split(pathway_ids, gene_ids)
+  
   similar_to <- diag(FALSE, n)
   for(i in 2:n) {
-    for(j in 1:(i - 1)) {
-      len_intersect <- length(intersect(pathway_list[[i]], pathway_list[[j]]))
-      if(len_intersect == 0) {
-        similar_to[i, j] <- FALSE
-      } else {
-        len_union <- length(union(pathway_list[[i]], pathway_list[[j]]))
-        if(len_union != 0)
-          similar_to[i, j] <- (len_intersect / len_union) > overlap_limit
-      }
-    }
+    if(sizes[i] == 0) 
+      next
+    j <- 1:(i - 1)
+    len_intersect <- tabulate(
+      unlist(pathways_by_gene[genes_by_pathway[[i]]], use.names = FALSE), 
+      nbins = n)[j]
+    len_union <- sizes[i] + sizes[j] - len_intersect
+    similar_to[i, j] <- (len_intersect > 0) & 
+      ((len_intersect / len_union) > overlap_limit)
   }
   pathways_to_remove <- NULL
   for(i in 1:ncol(similar_to)) {
@@ -240,7 +256,7 @@ entrez_to_symbol <- function(x,
                              symbol_name = NULL,
                              dir_save = tempdir(),
                              verbose = TRUE) {
-  if(is(x, "dnapath") || is(x, "dnapath_list")) {
+  if(inherits(x, "dnapath") || inherits(x, "dnapath_list")) {
     stop("Input should be a vector of entrezgene IDs, not a dnapath object. ",
          'Use rename_genes() with `to = "symbol"`')
   }
@@ -265,9 +281,7 @@ entrez_to_symbol <- function(x,
     }
   }
   
-  gene_info <- get_biomart_mapping(species, symbol_name, dir_save, verbose) %>%
-    dplyr::group_by(entrezgene_id) %>%
-    dplyr::summarise(dplyr::across(dplyr::everything(), dplyr::first)) 
+  gene_info <- get_biomart_mapping(species, symbol_name, dir_save, verbose)
   
   if(is.null(gene_info)) {
     # get_biomart_mapping() may return NULL if biomaRt is not installed and there
@@ -279,8 +293,12 @@ entrez_to_symbol <- function(x,
     colnames(df)[2] <- symbol_name
   } else {
     # If a mapping was obtained, then create the final data frame to return.
-    df <- data.frame(entrezgene_id = x)
-    df <- dplyr::left_join(df, gene_info, by = "entrezgene_id")
+    # If an entrezgene ID maps to multiple symbols, the first one is used.
+    index <- match(x, gene_info[["entrezgene_id"]])
+    df <- data.frame(entrezgene_id = x, 
+                     symbol = gene_info[[symbol_name]][index],
+                     stringsAsFactors = FALSE)
+    colnames(df)[2] <- symbol_name
     
     # If any symbols were not found, replace NA value(s) with the entrezgene ID.
     index_na <- which(is.na(df[, 2]))
@@ -347,7 +365,7 @@ symbol_to_entrez <- function(x,
                              dir_save = tempdir(),
                              verbose = TRUE) {
   
-  if(is(x, "dnapath") || is(x, "dnapath_list")) {
+  if(inherits(x, "dnapath") || inherits(x, "dnapath_list")) {
     stop("Input should be a vector of entrezgene IDs, not a dnapath object.")
   }
   
@@ -367,9 +385,7 @@ symbol_to_entrez <- function(x,
     }
   }
   
-  gene_info <- get_biomart_mapping(species, symbol_name, dir_save, verbose) %>%
-    dplyr::group_by(dplyr::across(dplyr::all_of(symbol_name))) %>%
-    dplyr::summarise(dplyr::across(dplyr::everything(), dplyr::first)) 
+  gene_info <- get_biomart_mapping(species, symbol_name, dir_save, verbose)
   
   # get_biomart_mapping() may return NULL if biomaRt is not installed or
   # if there is no internet access. Return -2 for entrezgene IDs.
@@ -381,9 +397,12 @@ symbol_to_entrez <- function(x,
     return(df)
   }
   
-  df <- data.frame(symbol = x, stringsAsFactors = FALSE)
-  colnames(df) <- symbol_name
-  df <- dplyr::left_join(df, gene_info, by = symbol_name)
+  # If a symbol maps to multiple entrezgene IDs, the first one is used.
+  index <- match(x, gene_info[[symbol_name]])
+  df <- data.frame(symbol = x, 
+                   entrezgene_id = gene_info[["entrezgene_id"]][index],
+                   stringsAsFactors = FALSE)
+  colnames(df)[1] <- symbol_name
   
   # If any entrezgenes were not found, replace NA value(s) with -1
   index_na <- which(is.na(df[, 2]))
@@ -411,7 +430,6 @@ symbol_to_entrez <- function(x,
 #' @return A data frame containing a mapping between entrezgene IDs and gene 
 #' symbols.
 #' @keywords internal
-#' @export
 get_biomart_mapping <- function(species, symbol_name, dir_save, verbose) {
   if(!requireNamespace("biomaRt", quietly = TRUE)) {
     # If biomaRt package is not installed, return archived mapping or NULL 
@@ -427,7 +445,7 @@ get_biomart_mapping <- function(species, symbol_name, dir_save, verbose) {
               "Please install the `biomaRt` package.\n")
       gene_info <- NULL
     }
-  } else if(!curl::has_internet()) {
+  } else if(!internet_available()) {
     # If no internet access, return archived mapping or NULL if one is not 
     # available.
     
@@ -472,9 +490,7 @@ get_biomart_mapping <- function(species, symbol_name, dir_save, verbose) {
       
       # Process the mapping:
       # Remove any rows containing NA values for the entrezgene ID.
-      gene_info %>%
-        dplyr::filter(!is.na(entrezgene_id)) ->
-        gene_info
+      gene_info <- gene_info[!is.na(gene_info[["entrezgene_id"]]), , drop = FALSE]
       
       # If biomart was accessed, store the mapping for future reference.
       if(!is.null(mart) && !is.null(dir_save)) {
@@ -500,7 +516,6 @@ get_biomart_mapping <- function(species, symbol_name, dir_save, verbose) {
 #' \code{\link{get_biomart_mapping}}, which checks for internet connection
 #' prior to calling this function.
 #' @keywords internal
-#' @export
 init_mart <- function(species) {
   # listMarts(); listAttributes(mart) # Useful functions to obtain more info.
   # listDatasets(useMart('ensembl'));
@@ -511,7 +526,7 @@ init_mart <- function(species) {
     biomaRt::useMart(biomart = "ensembl", 
                      dataset = paste0(species, "_gene_ensembl")),
     error = function(e) {
-      if(!curl::has_internet()) {
+      if(!internet_available()) {
         message("Error: Internet connection is not available.\n")
       } else if(!grepl("curl", e)) {
         message("Error: ", paste0('"', species, '"'), " is not an available species.\n",
@@ -527,7 +542,7 @@ init_mart <- function(species) {
 }
 
 
-#' Format sepcies name input.
+#' Format species name input.
 #' 
 #' Internal function used to format species names to be used with biomart.
 #' @param species The species to obtain a biomart dataset for. For example:
@@ -535,7 +550,6 @@ init_mart <- function(species) {
 #' "Human" and "mouse" will be converted to the format required in biomart.
 #' @return A string containing the formatted species name.
 #' @keywords internal
-#' @export
 format_species_name <- function(species) {
   # Convert to lowercase. If a vector of names is provided, use only the first.
   species <- tolower(species[1])
@@ -557,4 +571,18 @@ format_species_name <- function(species) {
   }
   
   return(species)
+}
+
+
+#' Check for an internet connection
+#' 
+#' @return TRUE if an internet connection is available, as determined by the
+#' `curl` package. If `curl` is not installed, the connection cannot be 
+#' checked, and TRUE is returned so that the attempt to connect is made.
+#' @keywords internal
+internet_available <- function() {
+  if(requireNamespace("curl", quietly = TRUE)) {
+    return(curl::has_internet())
+  }
+  return(TRUE)
 }

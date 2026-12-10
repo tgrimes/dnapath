@@ -22,19 +22,13 @@ S3method(subset,dnapath_list)
 S3method(summary,dnapath)
 S3method(summary,dnapath_list)
 S3method(tail,dnapath_list)
-export(d_edgesC)
-export(d_genesC)
-export(d_pathwayC)
 export(dnapath)
 export(entrez_to_symbol)
 export(filter_pathways)
-export(format_species_name)
-export(get_biomart_mapping)
 export(get_genes)
 export(get_min_alpha)
 export(get_networks)
 export(get_reactome_pathways)
-export(init_mart)
 export(plot_network)
 export(plot_pair)
 export(rename_genes)
@@ -53,12 +47,8 @@ export(summarize_edges)
 export(summarize_genes)
 export(summarize_pathways)
 export(symbol_to_entrez)
-import(Rcpp)
-import(dplyr)
-import(ggplot2)
+importFrom(Rcpp,evalCpp)
 importFrom(Rdpack,reprompt)
-importFrom(corpcor,pcor.shrink)
-importFrom(curl,has_internet)
 importFrom(grDevices,
   adjustcolor,
   rgb
@@ -67,12 +57,6 @@ importFrom(graphics,
   par,
   plot
 )
-importFrom(gtools,permutations)
-importFrom(igraph,
-  E,
-  V
-)
-importFrom(methods,is)
 importFrom(stats,
   approx,
   cor,
@@ -84,7 +68,6 @@ importFrom(stats,
 importFrom(tibble,tibble)
 importFrom(utils,
   combn,
-  globalVariables,
   head,
   tail
 )

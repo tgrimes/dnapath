@@ -61,6 +61,7 @@ The implementation is adapted from the \code{plot_network} function in the
 \code{SeqNet} package \insertCite{seqnet}{dnapath}.
 }
 \examples{
+\dontshow{if (requireNamespace("igraph", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 data(meso)
 data(p53_pathways)
 set.seed(0)
@@ -70,6 +71,7 @@ nw <- get_networks(results[[1]])
 # Plot the two networks (in separate plots), using the same node layout.
 g <- plot_network(nw[[1]])
 plot_network(nw[[1]], compare_graph = g)
+\dontshow{\}) # examplesIf}
 }
 \references{
 \insertRef{seqnet}{dnapath}

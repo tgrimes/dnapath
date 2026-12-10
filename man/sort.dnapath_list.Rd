@@ -4,13 +4,15 @@
 \alias{sort.dnapath_list}
 \title{Sort function for 'dnapath_list' object.}
 \usage{
-\method{sort}{dnapath_list}(x, decreasing = TRUE, by = "dc_score", ...)
+\method{sort}{dnapath_list}(x, decreasing = NULL, by = "dc_score", ...)
 }
 \arguments{
 \item{x}{A 'dnapath_list' object from \code{\link{dnapath}}.}
 
-\item{decreasing}{Logical. If TRUE (the default), results are sorted in
-decreasing order.}
+\item{decreasing}{Logical. If TRUE, results are sorted in decreasing order.
+If NULL (the default), the results are sorted in decreasing order unless
+sorting by "p_value" (the most significant pathways are placed first) or
+by "pathway" (the names are placed in alphabetical order).}
 
 \item{by}{The variable to sort the results by. Must be one of: "mean_expr",
 the mean expression of each pathway across both groups; "mean_expr1"
@@ -18,8 +20,9 @@ or "mean_expr2", the mean expression of each pathway in group
 1 or 2, respectively; "dc_score", the differential connectivity score
 of the pathway; "p_value", the p-value of the dc score; "n_genes",
 the number of genes in each pathway; "pathway", the pathway names; or
-"n_dc" the number of significantly differentially conncted genes in each
-pathway.}
+"n_dc" the number of significantly differentially connected genes in each
+pathway (using a threshold of 0.1 for the gene p-values, as in the summary
+table).}
 
 \item{...}{Additional arguments are ignored.}
 }

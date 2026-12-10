@@ -23,10 +23,12 @@ group-specific network.}
 \item{ranks}{If TRUE, the gene expression values will be converted to ranks
 (across samples) prior to covariance estimation.}
 
-\item{thrsh}{A positive value (defaults to 1.5). This is used as
-the cutoff for the likelihood ratio of the estimate local FDR.}
+\item{thrsh}{A positive value (defaults to 1.5). A partial correlation is
+kept if the density of all partial correlations at that value is more than
+\code{thrsh} times the density under the null distribution. Larger values keep
+fewer edges.}
 
-\item{verbose}{Argument is passed into \code{\link[corpcor]{pcor.shrink}}.}
+\item{verbose}{Argument is passed into \code{\link{run_pcor}}.}
 
 \item{...}{Additional arguments are ignored.}
 }
@@ -34,12 +36,39 @@ the cutoff for the likelihood ratio of the estimate local FDR.}
 A p by p matrix of association scores.
 }
 \description{
-Conducts co-expression analysis using full partial correlations; these are
-computed using the shrinkage approach for covariance estimation
-\insertCite{schafer05}{dnapath} from the
-\code{corpcor} package \insertCite{corpcor}{dnapath}.
+Conducts co-expression analysis using full partial correlations (see
+\code{\link{run_pcor}}), and then keeps only the partial correlations that
+stand out from the rest; all others are set to zero.
 Can be used for the \code{network_inference} argument in \code{\link{dnapath}}.
-This method will use Empirical Bayes FDR to set some estimates to zero.
+}
+\details{
+The idea is that most pairs of genes in a pathway are not directly
+associated, so the bulk of the estimated partial correlations shows what
+the estimates look like when there is no association (the null
+distribution). A partial correlation is kept if values like it are
+noticeably more common in the data than the null distribution can explain.
+
+Formally, this is an empirical Bayes local false discovery rate approach
+\insertCite{efron04}{dnapath}. Let \eqn{f} denote the density of all of the
+estimated partial correlations in the pathway, and \eqn{f_0} the density
+of those with no association. The partial correlation \eqn{v} is kept if
+\deqn{f(v) / f_0(v) > \textrm{thrsh},}{f(v) / f0(v) > thrsh,}
+which is equivalent to the estimated local false discovery rate,
+\eqn{f_0(v) / f(v)}, being below \eqn{1 / \textrm{thrsh}}{1 / thrsh}.
+The following estimates and approximations are used:
+\itemize{
+\item \eqn{f_0} is taken to be a normal density with its mean set to the
+median of the partial correlations and its standard deviation set to
+1.4826 times their median absolute deviation. These are robust estimates
+that assume most pairs of genes have no association.
+\item \eqn{f} is estimated by a kernel density estimate
+(\code{\link[stats]{density}} with its default settings).
+\item The proportion of pairs with no association is taken to be 1 in the
+local false discovery rate, which makes the rule conservative.
+\item If more than half of the partial correlations are equal (so that
+the median absolute deviation is zero), the null distribution is a single
+value, and every partial correlation that differs from it is kept.
+}
 }
 \examples{
 data(meso)
@@ -55,7 +84,7 @@ results <- dnapath(x = meso$gene_expression,
                    pathway_list = pathway_list,
                    group_labels = meso$groups,
                    n_perm = n_perm,
-                   network_inference = run_pcor)
+                   network_inference = run_pcor_fdr)
 summary(results)
 
 # The group-specific association matrices can be extracted using get_networks().
@@ -73,10 +102,12 @@ nw_list <- get_networks(results[[1]]) # The genes (columns) will have new names.
 
 # (Optional) Plot the network (based on igraph plotting).
 # First rename entrezgene IDs into gene symbols.
-plot_network(nw_list[[1]])
+if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 }
 }
 \references{
+\insertRef{efron04}{dnapath}
+
 \insertRef{schafer05}{dnapath}
 
 \insertRef{corpcor}{dnapath}

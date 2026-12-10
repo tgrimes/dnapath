@@ -44,6 +44,15 @@ summary(results)
 plot(results[[1]])
 ```
 
+By default, the permutation test for a pathway stops early once it is clear
+that the pathway is not significant (sequential Monte Carlo p-values; Besag
+and Clifford, 1991), so that most of the computing time is spent on the
+pathways that may be significant. Pathways that are not stopped early receive
+all `n_perm` permutations and have the same p-values as they would without
+early stopping. Set `early_stop = FALSE` to run every permutation for every
+pathway; see the "Sequential stopping of the permutation test" section in
+`?dnapath` for details. Use `mc.cores` to analyze pathways in parallel.
+
 See `vignette("introduction_to_dnapath")` for a full walkthrough, and
 `vignette("package_data")` for details on the included example datasets.
 

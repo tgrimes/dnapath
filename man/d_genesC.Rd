@@ -17,5 +17,12 @@ d_genesC(nw1, nw2, lp)
 A vector of differential network scores for the genes.
 }
 \description{
-Calculates differential network score for a set of genes
+Calculates differential network score for a set of genes. The score for a
+gene is defined in the same way as the pathway score (see
+\code{\link{d_pathwayC}}), but using only the edges that contain that gene
+\insertCite{grimes19}{dnapath}.
 }
+\references{
+\insertRef{grimes19}{dnapath}
+}
+\keyword{internal}

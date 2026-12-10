@@ -22,7 +22,7 @@
 #' @return Plots the differential network and returns the graph object.
 #' See \code{\link{plot_network}} for details.
 #' @export
-#' @examples 
+#' @examplesIf requireNamespace("igraph", quietly = TRUE)
 #' data(meso)
 #' data(p53_pathways)
 #' set.seed(0)
@@ -37,10 +37,15 @@ plot.dnapath <- function(x, alpha = NULL, monotonized = FALSE,
                          only_dc = FALSE, require_dc_genes = FALSE,
                          scale_edges = 1, scale_nodes = 1,
                          ...) {
-  if(!is(x, "dnapath"))
+  if(!inherits(x, "dnapath"))
     stop(paste0("'", deparse(substitute(x)),
                 "' is not a 'dnapath' object."))
 
+  # Check the results before the igraph package, so that the more specific
+  # error is given first.
+  check_edges_stored(x)
+  check_igraph()
+  
   mean_expr <- get_mean_expr_mat(x)
   # If there are any NA mean expression values, set them to 0.
   if(any(is.na(mean_expr))) {
@@ -65,26 +70,18 @@ plot.dnapath <- function(x, alpha = NULL, monotonized = FALSE,
   
   if(monotonized) {
     p_values <- x$pathway$p_value_edges_mono
-    
-    if(require_dc_genes) {
-      # Calculate the min of the p-values for the gene-level differential
-      # connectivity of the two genes corresponding to each edge.
-      p_values_gene_min <- 
-        apply(expand.grid(x$pathway$p_value_genes_mono, 
-                          x$pathway$p_value_genes_mono)[1:length(p_values), ],
-              1, min) 
-    }
+    p_values_genes <- x$pathway$p_value_genes_mono
   } else {
     p_values <- x$pathway$p_value_edges
-    
-    if(require_dc_genes) {
-      # Calculate the min of the p-values for the gene-level differential
-      # connectivity of the two genes corresponding to each edge.
-      p_values_gene_min <- 
-        apply(expand.grid(x$pathway$p_value_genes, 
-                          x$pathway$p_value_genes)[1:length(p_values), ],
-              1, min) 
-    }
+    p_values_genes <- x$pathway$p_value_genes
+  }
+  
+  if(require_dc_genes) {
+    # Calculate the min of the p-values for the gene-level differential
+    # connectivity of the two genes corresponding to each edge.
+    edge_genes <- edge_gene_index(p)
+    p_values_gene_min <- pmin(p_values_genes[edge_genes[, 1]], 
+                              p_values_genes[edge_genes[, 2]])
   }
   
   # If alpha is provided, make sure it is not too small relative to the
@@ -136,7 +133,10 @@ plot.dnapath <- function(x, alpha = NULL, monotonized = FALSE,
   # TODO: set color based on group with higher magnitude of association.
   # what if going from -0.3 to 0.3? No change in magnitude, but largest difference.
   # Maybe just set color = to sign in group 1.
-  g0 <- plot_network(dnw != 0, display_plot = FALSE, as_subgraph = FALSE)
+  # `g0` is only used to look up the edges of the full graph, so it is given
+  # a layout that requires no computation.
+  g0 <- plot_network(dnw != 0, display_plot = FALSE, as_subgraph = FALSE,
+                     generate_layout = igraph::in_circle)
   g <- plot_network(dnw != 0, display_plot = FALSE, ...)
   v <- igraph::V(g$graph)
   # If as_subgraph argument is used, the vertices and edges need to be subset.
@@ -184,17 +184,17 @@ plot.dnapath <- function(x, alpha = NULL, monotonized = FALSE,
 #' in \code{\link{get_genes}}(x).
 #' @param gene_B The name of the second gene to plot. Must be one of the names
 #' in \code{\link{get_genes}}(x).
-#' @param method A charater string, either "lm" or "loess" (the default) 
+#' @param method A character string, either "lm" or "loess" (the default) 
 #' used by \code{\link[ggplot2]{geom_smooth}} to summarize the marginal
 #' gene-gene association. For no line, set method = NULL.
-#' @param alpha Sets the transparancy of the points, used to set alpha in
+#' @param alpha Sets the transparency of the points, used to set alpha in
 #' \code{\link[ggplot2]{geom_point}}.
-#' @param se_alpha Sets the transparancy of the confidence band around 
+#' @param se_alpha Sets the transparency of the confidence band around 
 #' the association trend line. Set to 0 to remove the band.
 #' @param use_facet If TRUE, the groups are plotted in separate graphs
-#' using the \code{link[ggplot2]{facet_wrap}} method.
+#' using the \code{\link[ggplot2]{facet_wrap}} method.
 #' @param scales Only used if do_facet_wrap is TRUE. See 
-#' \code{link[ggplot2]{facet_wrap}} for details.
+#' \code{\link[ggplot2]{facet_wrap}} for details.
 #' @param colors A vector of length two containing the rgb colors used for the 
 #' two groups.
 #' @return Plots the differential network and returns the ggplot object. 
@@ -203,7 +203,7 @@ plot.dnapath <- function(x, alpha = NULL, monotonized = FALSE,
 #' @references 
 #' \insertRef{seqnet}{dnapath}
 #' @export
-#' @examples 
+#' @examplesIf requireNamespace("ggplot2", quietly = TRUE)
 #' data(meso)
 #' data(p53_pathways)
 #' set.seed(0)
@@ -224,8 +224,11 @@ plot_pair <- function(x, gene_A, gene_B, method = "loess", alpha = 0.5,
                       se_alpha = 0.1, use_facet = FALSE, scales = "fixed",
                       colors = c(rgb(0.31, 0.58, 0.8, 0.9),
                                  rgb(1, 0.19, 0.19, 0.9))) {
-  if(!is(x, "dnapath") && !is(x, "dnapath_list")) {
+  if(!inherits(x, "dnapath") && !inherits(x, "dnapath_list")) {
     stop('x must be a "dnapath" or "dnapath_list" object.')
+  }
+  if(!requireNamespace("ggplot2", quietly = TRUE)) {
+    stop("The `ggplot2` package must be installed to use plot_pair().")
   }
   
   # Extract probabilistic group labels from the dnapath results.
@@ -274,7 +277,7 @@ plot_pair <- function(x, gene_A, gene_B, method = "loess", alpha = 0.5,
 #' @note The two matrices can be plotted using the
 #' \code{\link{plot_network}} function, as illustrated in the examples below.
 #' @export
-#' @examples
+#' @examplesIf requireNamespace("igraph", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)
 #' data(meso)
 #' data(p53_pathways)
 #' set.seed(0)
@@ -295,8 +298,9 @@ plot_pair <- function(x, gene_A, gene_B, method = "loess", alpha = 0.5,
 #' # The plot_pair() function can be used to investigate these two genes further.
 #' plot_pair(results[[1]], "51230", "7311")
 get_networks <- function(x) {
-  if(!is(x, "dnapath")) 
+  if(!inherits(x, "dnapath")) 
     stop(paste0("'", deparse(substitute(x)), "' is not a 'dnapath' object."))
+  check_edges_stored(x)
   
   gene_names <- get_genes(x)
   p <- length(gene_names)

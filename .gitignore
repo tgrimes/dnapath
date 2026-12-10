@@ -4,3 +4,4 @@ src/*.dll
 .Rhistory
 .RData
 .Rproj.user
+inst/doc

@@ -25,21 +25,21 @@ in \code{\link{get_genes}}(x).}
 \item{gene_B}{The name of the second gene to plot. Must be one of the names
 in \code{\link{get_genes}}(x).}
 
-\item{method}{A charater string, either "lm" or "loess" (the default)
+\item{method}{A character string, either "lm" or "loess" (the default)
 used by \code{\link[ggplot2]{geom_smooth}} to summarize the marginal
 gene-gene association. For no line, set method = NULL.}
 
-\item{alpha}{Sets the transparancy of the points, used to set alpha in
+\item{alpha}{Sets the transparency of the points, used to set alpha in
 \code{\link[ggplot2]{geom_point}}.}
 
-\item{se_alpha}{Sets the transparancy of the confidence band around
+\item{se_alpha}{Sets the transparency of the confidence band around
 the association trend line. Set to 0 to remove the band.}
 
 \item{use_facet}{If TRUE, the groups are plotted in separate graphs
-using the \code{link[ggplot2]{facet_wrap}} method.}
+using the \code{\link[ggplot2]{facet_wrap}} method.}
 
 \item{scales}{Only used if do_facet_wrap is TRUE. See
-\code{link[ggplot2]{facet_wrap}} for details.}
+\code{\link[ggplot2]{facet_wrap}} for details.}
 
 \item{colors}{A vector of length two containing the rgb colors used for the
 two groups.}
@@ -57,6 +57,7 @@ the marginal relationship between two genes. Note, however, that this
 visualization is not able to show conditional associations.
 }
 \examples{
+\dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 data(meso)
 data(p53_pathways)
 set.seed(0)
@@ -73,6 +74,7 @@ g <- g +
   ggplot2::scale_x_log10() +
   ggplot2::scale_y_log10()
 g
+\dontshow{\}) # examplesIf}
 }
 \references{
 \insertRef{seqnet}{dnapath}

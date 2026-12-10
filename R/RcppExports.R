@@ -3,37 +3,179 @@
 
 #' C++ implementation of d_edges
 #' 
-#' Calculates differential network score for each edge in a network
+#' Calculates differential network score for each edge in a network. With 
+#' the association scores \eqn{S^1} and \eqn{S^2} of the two networks, the 
+#' score for the edge between genes i and j is 
+#' \eqn{|S^1_{ij} - S^2_{ij}|} if `lp` is at least 1, and 
+#' \eqn{|S^1_{ij} - S^2_{ij}|^{lp}} otherwise \insertCite{grimes19}{dnapath}. 
 #' @param nw1 The association scores for network 1
 #' @param nw2 The association scores for network 2
 #' @param lp The lp value to use.
-#' @return A matrix of differential network scores for the edges.
-#' @export
+#' @return A vector of differential network scores for the edges, ordered as
+#' the lower triangle of the association matrix (read by column).
+#' @references 
+#' \insertRef{grimes19}{dnapath}
+#' @keywords internal
 d_edgesC <- function(nw1, nw2, lp) {
     .Call('_dnapath_d_edgesC', PACKAGE = 'dnapath', nw1, nw2, lp)
 }
 
 #' C++ implementation of d_pathway
 #' 
-#' Calculates differential network score for an entire pathway.
+#' Calculates differential network score for an entire pathway. With the 
+#' association scores \eqn{S^1} and \eqn{S^2} of the two networks and 
+#' \eqn{E} the set of all pairs of genes in the pathway, the score is 
+#' \deqn{\left(\frac{1}{|E|} \sum_{(i, j) \in E} |S^1_{ij} - S^2_{ij}|^{lp}\right)^{1 / lp}}{(sum_E |S1_ij - S2_ij|^lp / |E|)^(1 / lp)}
+#' if `lp` is at least 1; if `lp` is below 1, the outer exponent is removed
+#' \insertCite{grimes19}{dnapath}. 
 #' @param nw1 The association scores for network 1
 #' @param nw2 The association scores for network 2
 #' @param lp The lp value to use.
 #' @return The differential network score for the pathway.
-#' @export
+#' @references 
+#' \insertRef{grimes19}{dnapath}
+#' @keywords internal
 d_pathwayC <- function(nw1, nw2, lp) {
     .Call('_dnapath_d_pathwayC', PACKAGE = 'dnapath', nw1, nw2, lp)
 }
 
 #' C++ implementation of d_genes
 #' 
-#' Calculates differential network score for a set of genes
+#' Calculates differential network score for a set of genes. The score for a
+#' gene is defined in the same way as the pathway score (see 
+#' \code{\link{d_pathwayC}}), but using only the edges that contain that gene
+#' \insertCite{grimes19}{dnapath}. 
 #' @param nw1 The association scores for network 1
 #' @param nw2 The association scores for network 2
 #' @param lp The lp value to use.
 #' @return A vector of differential network scores for the genes.
-#' @export
+#' @references 
+#' \insertRef{grimes19}{dnapath}
+#' @keywords internal
 d_genesC <- function(nw1, nw2, lp) {
     .Call('_dnapath_d_genesC', PACKAGE = 'dnapath', nw1, nw2, lp)
+}
+
+#' Differential network scores for a pathway, its genes, and its edges
+#' 
+#' Calculates all three levels of differential connectivity scores in a 
+#' single pass over the two association matrices. The results are identical 
+#' to calling \code{\link{d_pathwayC}}, \code{\link{d_genesC}}, and 
+#' \code{\link{d_edgesC}} separately.
+#' @param nw1 The association scores for network 1
+#' @param nw2 The association scores for network 2
+#' @param lp The lp value to use.
+#' @return A list containing `pathway`, the differential network score for the
+#' pathway; `genes`, a vector of scores for the genes; and `edges`, a vector
+#' of scores for the edges.
+#' @keywords internal
+dc_scoresC <- function(nw1, nw2, lp) {
+    .Call('_dnapath_dc_scoresC', PACKAGE = 'dnapath', nw1, nw2, lp)
+}
+
+#' Find the columns of a matrix that are not constant
+#' 
+#' A column is considered to have variability if the difference between its 
+#' largest and smallest values is above `tol`. Columns containing missing
+#' values are not returned.
+#' @param x A numeric matrix.
+#' @param tol The smallest range (max minus min) for a column to be 
+#' considered as non-constant.
+#' @return A vector containing the indices of the non-constant columns.
+#' @keywords internal
+variable_colsC <- function(x, tol = 1e-8) {
+    .Call('_dnapath_variable_colsC', PACKAGE = 'dnapath', x, tol)
+}
+
+#' Update the permutation test counts for one permutation
+#' 
+#' This is an internal function used by \code{\link{dna_pathway}}. Given the
+#' two networks estimated from one permutation of the data, it computes the 
+#' permuted differential connectivity scores and compares them to the 
+#' observed scores. Each count is increased by one wherever the permuted 
+#' score is at least as large as the observed score.
+#' 
+#' Two sets of counts are kept for the genes and for the edges. The first 
+#' compares each permuted score to its own observed score. The second is used 
+#' for the step-down (monotonized) p-values: the observed scores are visited 
+#' from smallest to largest, and each one is compared to the largest permuted 
+#' score seen so far, that is, to the maximum of the permuted scores over 
+#' all genes (or edges) whose observed score is no larger than its own.
+#' @param nw1 The association scores for network 1 (from permuted data).
+#' @param nw2 The association scores for network 2 (from permuted data).
+#' @param lp The lp value to use.
+#' @param d_path The observed pathway score.
+#' @param d_genes The observed gene scores.
+#' @param d_edges The observed edge scores.
+#' @param gene_up The indices of the genes in increasing order of `d_genes`.
+#' @param edge_up The indices of the edges in increasing order of `d_edges`.
+#' @param count_genes,count_edges The current counts for the genes and edges.
+#' @param count_genes_mono,count_edges_mono The current counts for the 
+#' step-down procedure.
+#' @return A list containing `path`, which is 1 if the permuted pathway score 
+#' is at least as large as the observed score and 0 otherwise, along with the
+#' four updated vectors of counts (`genes`, `edges`, `genes_mono`, and 
+#' `edges_mono`).
+#' @keywords internal
+update_countsC <- function(nw1, nw2, lp, d_path, d_genes, d_edges, gene_up, edge_up, count_genes, count_edges, count_genes_mono, count_edges_mono) {
+    .Call('_dnapath_update_countsC', PACKAGE = 'dnapath', nw1, nw2, lp, d_path, d_genes, d_edges, gene_up, edge_up, count_genes, count_edges, count_genes_mono, count_edges_mono)
+}
+
+#' C++ implementation of the weighted correlation matrix
+#' 
+#' Computes the weighted Pearson correlation between all pairs of columns in
+#' a matrix. The weighted correlation of two genes is their weighted 
+#' covariance divided by the product of their weighted standard deviations; 
+#' if all of the weights are equal, this is the usual Pearson correlation.
+#' @param x A n by p matrix of gene expression data (n samples and p genes).
+#' @param weights A vector of non-negative weights, one for each sample that
+#' is used. 
+#' @param rows (Optional) The indices of the rows of `x` to use. If empty, all 
+#' rows are used. This allows a subset of the samples to be analyzed without 
+#' making a copy of `x`.
+#' @param cols (Optional) The indices of the columns of `x` to use. If empty,
+#' all columns are used.
+#' @return A matrix of correlations with zeroes on the diagonal. Genes that 
+#' have no (weighted) variation are given a correlation of zero with all 
+#' other genes.
+#' @keywords internal
+cor_weightedC <- function(x, weights, rows, cols) {
+    .Call('_dnapath_cor_weightedC', PACKAGE = 'dnapath', x, weights, rows, cols)
+}
+
+#' C++ implementation of shrinkage partial correlations
+#' 
+#' Computes the partial correlation matrix from the shrinkage estimate of 
+#' the correlation matrix \insertCite{schafer05}{dnapath}. The estimate 
+#' shrinks the (weighted) sample correlation matrix \eqn{R} towards the 
+#' identity matrix, \eqn{R^* = (1 - \lambda) R + \lambda I}, where the 
+#' shrinkage intensity \eqn{\lambda} is estimated analytically from the data.
+#' The partial correlations are obtained by inverting \eqn{R^*} and 
+#' standardizing: \eqn{-\Omega_{ij} / \sqrt{\Omega_{ii} \Omega_{jj}}} with
+#' \eqn{\Omega = (R^*)^{-1}}.
+#' 
+#' This gives the same estimate as \code{\link[corpcor]{pcor.shrink}}, but
+#' is computed from a Cholesky decomposition instead of a singular value 
+#' decomposition, which is faster for pathway-sized problems. If there are 
+#' more genes than samples (p > n), the Woodbury identity is used so that 
+#' only an n by n matrix needs to be decomposed.
+#' @param x A n by p matrix of gene expression data (n samples and p genes).
+#' @param weights A vector of non-negative weights, one for each sample that
+#' is used. These are rescaled to sum to one.
+#' @param rows (Optional) The indices of the rows of `x` to use. If empty, all 
+#' rows are used. This allows a subset of the samples to be analyzed without 
+#' making a copy of `x`.
+#' @param cols (Optional) The indices of the columns of `x` to use. If empty,
+#' all columns are used.
+#' @return The p by p matrix of partial correlations with zeroes on the 
+#' diagonal. It has two attributes: `lambda`, the estimated shrinkage 
+#' intensity; and `ok`, which is FALSE if the estimate could not be computed 
+#' directly (fewer than three samples, or a singular correlation matrix with 
+#' no shrinkage). If `ok` is FALSE then the matrix should not be used.
+#' @references 
+#' \insertRef{schafer05}{dnapath}
+#' @keywords internal
+pcor_shrinkC <- function(x, weights, rows, cols) {
+    .Call('_dnapath_pcor_shrinkC', PACKAGE = 'dnapath', x, weights, rows, cols)
 }
 

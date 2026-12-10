@@ -14,6 +14,9 @@ dnapath(
   seed = NULL,
   verbose = FALSE,
   mc.cores = 1,
+  early_stop = TRUE,
+  n_exceed = 10,
+  keep_edges = "all",
   ...
 )
 }
@@ -34,8 +37,8 @@ dataset is analyzed as a single network (this approach is not recommended
 unless there are only a small number of genes).}
 
 \item{group_labels}{If \code{x} is a single matrix or data frame, \code{group_labels} must
-be specified to label each row. \code{group_labels} is a matrix each row
-corresponding to a in \code{x}. This matrix may either (1) have a single column
+be specified to label each row. \code{group_labels} is a matrix with each row
+corresponding to a row in \code{x}. This matrix may either (1) have a single column
 containing the group label for each observation, or (2) individual columns
 representing each group with values in \verb{[0, 1]} representing the probability
 that the patient in that row is in each group. In the latter case, if the
@@ -51,7 +54,8 @@ scores. (Built-in options include: \code{\link{run_aracne}},
 Defaults to \code{\link{run_pcor}} for partial correlations.}
 
 \item{n_perm}{The number of random permutations to perform during
-permutation testing. If \code{n_perm == 1}, the permutation tests are not performed.
+permutation testing. If \code{n_perm} is 0, the permutation tests are not
+performed and all p-values are \code{NA}.
 If \code{n_perm} is larger than the number of possible permutations, \code{n_perm} will
 be set to this value with a warning message.}
 
@@ -59,18 +63,44 @@ be set to this value with a warning message.}
 scores. (Note: If a vector is provided, then the results are returned as
 a list of \code{dnapath_list} objects, one result for each value of \code{lp}. This
 option is available so that network inference methods only need to be run
-once for each pathway when multple values of \code{lp} are being considered. This
+once for each pathway when multiple values of \code{lp} are being considered. This
 may be useful when conducting simulation studies).}
 
-\item{seed}{(Optional) Used to set.seed prior to permutation test for
-each pathway. This allows results for individual pathways to be easily
-reproduced.}
+\item{seed}{(Optional) Used to make the results reproducible. The seed is
+set once before the permutations are generated. It is then set again before
+each pathway is analyzed (to \code{seed + j} for the j-th pathway in
+\code{pathway_list}), so that network inference methods that use random numbers
+give the same results for a pathway regardless of the value of \code{mc.cores}
+and of which other pathways are in the list.}
 
 \item{verbose}{Set to TRUE to turn on messages.}
 
-\item{mc.cores}{Used in \code{\link[parallel]{mclapply}} to run the differential
-network analysis in parallel across pathways. Must be set to 1 if on a Windows
-machine.}
+\item{mc.cores}{The number of cores to use for running the differential
+network analysis in parallel across pathways. On Mac and Linux this uses
+\code{\link[parallel]{mclapply}}. On Windows, where forking is not
+available, a cluster of R sessions is created with
+\code{\link[parallel]{makeCluster}}; in that case \code{network_inference} must
+not depend on objects in the global environment, because the workers are
+fresh R sessions.}
+
+\item{early_stop}{If TRUE (the default), the permutation test for a pathway
+stops early once it is clear that the pathway is not significant, using the
+sequential Monte Carlo procedure of \insertCite{besag91;textual}{dnapath}.
+Set to FALSE to always perform all \code{n_perm} permutations for every pathway.
+See the section on sequential stopping below for a full description.}
+
+\item{n_exceed}{The number of permuted pathway scores that must be at least
+as large as the observed pathway score before the permutation test for that
+pathway is stopped. Only used if \code{early_stop} is TRUE. Defaults to 10.}
+
+\item{keep_edges}{Either "all" (the default) or "completed". The edge-level
+results (two association scores, a DC score, and two p-values for every pair
+of genes in a pathway) make up most of the size of the returned object. If
+set to "completed", these are only stored for pathways whose permutation
+test ran to completion, and are dropped for pathways that were stopped early
+(see \code{early_stop}). The edge-level summaries and plots are then unavailable
+for the early-stopped pathways; their pathway-level and gene-level results
+are unaffected.}
 
 \item{...}{Additional arguments are passed into the network inference function.}
 }
@@ -82,6 +112,106 @@ pathway in \code{pathway_list}.
 Integrates pathways into the differential network analysis of gene expression
 data \insertCite{grimes19}{dnapath}.
 }
+\section{Differential connectivity scores}{
+
+A differential connectivity (DC) score summarizes how different the two
+groups' networks are over some set of gene-gene connections: it is a
+typical size of the change in association between the two groups, so a
+score of zero means the connections are identical in the two groups and
+larger scores mean larger changes.
+
+Formally \insertCite{grimes19}{dnapath}, let \eqn{S^1} and \eqn{S^2} be
+the association scores estimated for the two groups, and let \eqn{E} be a
+set of gene pairs. For \eqn{p \ge 1} (the \code{lp} argument), the DC score is
+\deqn{\delta_E(S^1, S^2) = \left(\frac{1}{|E|} \sum_{(i, j) \in E} |S^1_{ij} - S^2_{ij}|^p\right)^{1 / p},}{delta_E(S1, S2) = (sum_E |S1_ij - S2_ij|^p / |E|)^(1 / p),}
+and for \eqn{0 < p < 1} the outer exponent \eqn{1 / p} is removed. The
+division by the number of pairs \eqn{|E|} makes the scores comparable
+across pathways of different sizes. Three choices of \eqn{E} are used: all
+pairs of genes in the pathway (the pathway score), all pairs that contain
+a given gene (the score for that gene), and a single pair (the score for
+that edge, which reduces to \eqn{|S^1_{ij} - S^2_{ij}|} when
+\eqn{p \ge 1}).
+}
+
+\section{Sequential stopping of the permutation test}{
+
+Nearly all of the computing time is spent re-estimating the two networks on
+permuted data, yet for most pathways the conclusion is clear long before
+all \code{n_perm} permutations are finished. If the permuted data have already
+produced a pathway score as large as the observed one ten times in the
+first thirty permutations, then the pathway is not going to be significant;
+the remaining permutations would only refine a p-value that is too large
+to act on. Sequential stopping spends the permutations where they matter:
+pathways that look significant receive all \code{n_perm} permutations, and
+pathways that are clearly not significant are dropped early.
+
+Formally, the procedure is the sequential Monte Carlo test of
+\insertCite{besag91;textual}{dnapath}. Let \eqn{d} be the observed
+differential connectivity score of a pathway and let
+\eqn{d^*_1, d^*_2, \ldots} be the scores obtained from the permuted data,
+with the permutations visited in a random order. Fix the number of
+exceedances \eqn{h} (\code{n_exceed}) and the maximum number of permutations
+\eqn{m} (\code{n_perm}). Permutations are performed one at a time until either
+\eqn{h} of the permuted scores satisfy \eqn{d^*_i \ge d}, or \eqn{m}
+permutations have been performed. Let \eqn{l} be the number of permutations
+performed and \eqn{g} the number of them with \eqn{d^*_i \ge d}. The
+p-value of the pathway is
+\deqn{p = h / l \quad \textrm{if } g = h,}{p = h / l  if g = h,}
+\deqn{p = (g + 1) / (m + 1) \quad \textrm{if } g < h.}{p = (g + 1) / (m + 1)  if g < h.}
+The second case is the usual permutation p-value and occurs when the test
+ran to completion; the first case occurs when the test stopped at the
+\eqn{h}-th exceedance. \insertCite{besag91;textual}{dnapath} show that
+this is a valid p-value: under the null hypothesis, where the observed and
+permuted scores are exchangeable, \eqn{P(p \le \alpha) \le \alpha} for
+every \eqn{\alpha}, the same guarantee given by the usual permutation
+p-value.
+
+Three consequences of this definition are useful in practice:
+\itemize{
+\item A pathway that is stopped early has \eqn{p = h / l \ge h / m}. With
+the defaults (\eqn{h = 10}, \eqn{m = 100}), every early-stopped pathway
+has a p-value of at least 0.1.
+\item A pathway that is not stopped early uses all \eqn{m} permutations,
+and its p-value is identical to the one obtained with \code{early_stop = FALSE}
+(for the same \code{seed}). Therefore, the set of pathways that are
+significant at any level \eqn{\alpha < h / m} is the same with or
+without sequential stopping; only the p-values of the non-significant
+pathways are estimated with fewer permutations.
+\item A pathway whose true p-value is \eqn{p} needs about
+\eqn{\min(h / p, m)} permutations. Increasing \code{n_exceed} makes the
+p-values of non-significant pathways more precise (the relative standard
+error of a stopped p-value is roughly \eqn{1 / \sqrt{h}}) at the cost of
+more permutations.
+}
+
+The following assumptions and approximations apply:
+\itemize{
+\item \strong{The stopping rule is applied to the pathway score only.}
+The guarantee above holds for the pathway-level p-value. The gene-level
+and edge-level p-values of an early-stopped pathway are computed from the
+\eqn{l} permutations that were performed, as \eqn{(g' + 1) / (l + 1)}
+where \eqn{g'} is the number of exceedances for that gene or edge
+(and likewise for the step-down, monotonized p-values). These p-values
+are coarser, since their smallest attainable value is \eqn{1 / (l + 1)},
+and they are approximate rather than exact, since \eqn{l} was
+determined by the pathway score, which is correlated with the gene and
+edge scores. If the gene-level or edge-level results of pathways that are
+not themselves significant are of interest, use \code{early_stop = FALSE}.
+\item \strong{Permutations are visited in random order.} When all
+possible permutations are enumerated (small sample sizes), their order is
+randomized before the sequential procedure is applied.
+\item \strong{Multiple \code{lp} values.} If \code{lp} is a vector, the stopping
+rule is applied separately for each value, and permutations continue
+until the rule is met for all of them.
+\item If \code{n_exceed} is larger than \code{n_perm}, the stopping rule can never
+be met and all permutations are performed.
+}
+
+The number of permutations that were performed for each pathway is stored
+in the results (\code{n_perm} within each pathway's results), along with an
+indicator of whether the pathway was stopped early (\code{early_stop}).
+}
+
 \examples{
 data(meso)
 data(p53_pathways)
@@ -96,7 +226,8 @@ top_results <- filter_pathways(results, 0.2)
 top_results <- sort(top_results, by = "dc_score")
 top_results
 summary(top_results[[1]])  # Summary of pathway 1.
-plot(results[[1]]) # Plot of the differential network for pathway 1.
+# Plot of the differential network for pathway 1.
+if(requireNamespace("igraph", quietly = TRUE)) plot(results[[1]])
 
 # Use ... to adjust arguments in the network inference function.
 # For example, using run_corr() with method = "spearman":
@@ -108,6 +239,8 @@ results
 }
 \references{
 \insertRef{grimes19}{dnapath}
+
+\insertRef{besag91}{dnapath}
 }
 \seealso{
 \code{\link{filter_pathways}}, \code{\link{summary.dnapath_list}}

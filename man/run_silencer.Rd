@@ -62,7 +62,7 @@ nw_list <- get_networks(results) # The genes (columns) will have new names.
 
 # (Optional) Plot the network (based on igraph plotting).
 # First rename entrezgene IDs into gene symbols.
-plot_network(nw_list[[1]])
+if(requireNamespace("igraph", quietly = TRUE)) plot_network(nw_list[[1]])
 }
 }
 \references{

@@ -2,7 +2,7 @@
 % Please edit documentation in R/reactome.R
 \name{format_species_name}
 \alias{format_species_name}
-\title{Format sepcies name input.}
+\title{Format species name input.}
 \usage{
 format_species_name(species)
 }

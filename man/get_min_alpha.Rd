@@ -18,6 +18,14 @@ This method is used internally by several methods to determine the
 minimum significance threshold (alpha value) that can be applied to the
 permutation p-values obtained in the differential network analysis.
 }
+\details{
+With m permutations, the smallest p-value that can be obtained is
+1 / (m + 1). For a 'dnapath_list' object, m is the number of permutations
+that were requested (\code{n_perm}). For a single pathway (a 'dnapath' object),
+m is the number of permutations that were performed for that pathway,
+which is smaller than \code{n_perm} if its permutation test was stopped early
+(see the \code{early_stop} argument in \code{\link{dnapath}}).
+}
 \examples{
 data(meso)
 data(p53_pathways)
